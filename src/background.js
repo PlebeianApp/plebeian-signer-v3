@@ -10,6 +10,7 @@ import { queryRelays, publishRelays } from './lib/relay.js';
 import { sha256 } from './lib/hash.js';
 import { classify, migrateItem, KIND_GENERAL, KIND_ORDER, KIND_RECEIPT, KIND_GIFT_WRAP } from './lib/orders.js';
 import * as RM from './lib/readmarks.js';
+import * as N46 from './lib/nip46.js';
 import { classifyAuction, bidContext, bidInfo, lotRef, lotTitle, KIND_LOT, KIND_BID, KIND_REFUND, KIND_VERDICT } from './lib/auctions.js';
 
 const ext = globalThis.browser ?? globalThis.chrome;
@@ -205,6 +206,7 @@ async function deleteIdentity({ id, passphrase }) {
     if (!Object.keys(perms[origin]).length) delete perms[origin];
   }
   await setL({ profiles: list, perms, activeId: activeId === id ? list[0]?.id || null : activeId });
+  for (const a of await apps()) if (a.identityId === id) await removeApp({ id: a.id });
   return true;
 }
 
@@ -432,18 +434,25 @@ async function handleNip07(msg, sender) {
     ext.tabs.create({ url: ext.runtime.getURL('popup.html?tab=1') });
     throw new Error('Plebeian Signer has no keys yet');
   }
-  const key = permKey(method, msg.params);
+  return authorize(origin, profile, method, msg.params);
+}
+
+// One approval path for websites and connected apps: stored policy first, otherwise the approval window.
+const MAX_WAITING_PER_ORIGIN = 20;
+async function authorize(origin, profile, method, params) {
+  const key = permKey(method, params);
   const policy = await policyFor(origin, profile.id, key);
   if (policy === 'deny') throw new Error('Rejected');
   const sess = await getSession();
   if (policy === 'allow' && (sess || !NEEDS_SECRET.has(method))) {
-    const result = await perform(method, msg.params, profile);
+    const result = await perform(method, params, profile);
     await touch();
     return result;
   }
+  if ([...pending.values()].filter((p) => p.origin === origin).length >= MAX_WAITING_PER_ORIGIN) throw new Error('Too many requests waiting');
   return new Promise((resolve, reject) => {
     const id = bytesToHex(randomBytes(8));
-    pending.set(id, { id, origin, method, params: msg.params, key, identityId: profile.id, resolve, reject, createdAt: Date.now() });
+    pending.set(id, { id, origin, method, params, key, identityId: profile.id, resolve, reject, createdAt: Date.now() });
     openPrompt();
     notifyPromptChanged();
   });
@@ -456,10 +465,12 @@ function senderOrigin(sender) {
 async function promptList() {
   const list = await profiles();
   const sess = await getSession();
+  const appsById = Object.fromEntries((await apps()).map((a) => [appOrigin(a), a]));
   return {
     locked: !sess,
     items: [...pending.values()].map((p) => ({
       id: p.id, origin: p.origin, method: p.method, key: p.key,
+      app: appsById[p.origin] ? { name: appsById[p.origin].name || 'Connected app', url: appsById[p.origin].url || '' } : null,
       needsSecret: NEEDS_SECRET.has(p.method),
       event: p.method === 'signEvent' ? p.params?.event : undefined,
       peer: p.params?.pubkey,
@@ -737,15 +748,238 @@ ext.notifications.onClicked.addListener(async (nid) => {
   ext.notifications.clear(nid);
 });
 
+
+// ---------- connected apps (NIP-46 remote signing, docs/ADR-0001-connect-an-app.md) ----------
+// Each app gets its own connection key. Requests arrive over the app's relays as kind 24133 events, go through the
+// same approvals as websites (origin `app:<id>`), and are answered on the same relays.
+async function apps() { return (await getL('apps')).apps || []; }
+async function saveApps(list) { await setL({ apps: list }); }
+const appOrigin = (a) => `app:${a.id}`;
+const nowS = () => Math.floor(Date.now() / 1000);
+const BUNKER_TTL_MS = 10 * 60_000;
+
+const links = new Map(); // relay url -> { ws, open, retry, timer }
+const SUB = 'ps-apps';
+let keepalive = null;
+
+function appFilter(list) {
+  return { kinds: [N46.KIND_NIP46], '#p': list.map((a) => a.signerPk), since: nowS() - N46.MAX_AGE_S };
+}
+
+async function ensureLinks() {
+  const list = (await apps()).filter((a) => !a.pending || Date.now() - a.createdAt < BUNKER_TTL_MS);
+  const want = new Set(list.flatMap((a) => a.relays));
+  for (const [url, l] of links) if (!want.has(url)) { l.closing = true; clearTimeout(l.timer); try { l.ws.close(); } catch {} links.delete(url); }
+  for (const url of want) {
+    const l = links.get(url);
+    if (!l) openLink(url);
+    else if (l.open) l.ws.send(JSON.stringify(['REQ', SUB, appFilter(list.filter((a) => a.relays.includes(url)))]));
+  }
+  if (want.size && !keepalive) keepalive = setInterval(pingLinks, 20_000);
+  if (!want.size && keepalive) { clearInterval(keepalive); keepalive = null; }
+}
+
+// Chrome keeps the background worker alive while WebSocket messages flow; refreshing the subscription is the message.
+async function pingLinks() {
+  const list = await apps();
+  for (const [url, l] of links) if (l.open) { try { l.ws.send(JSON.stringify(['REQ', SUB, appFilter(list.filter((a) => a.relays.includes(url)))])); } catch {} }
+}
+
+function openLink(url) {
+  const l = { ws: null, open: false, retry: links.get(url)?.retry || 0, timer: null, closing: false };
+  links.set(url, l);
+  try { l.ws = new WebSocket(url); } catch { return scheduleRetry(url, l); }
+  l.ws.onopen = async () => {
+    l.open = true; l.retry = 0;
+    const list = (await apps()).filter((a) => a.relays.includes(url));
+    if (list.length) l.ws.send(JSON.stringify(['REQ', SUB, appFilter(list)]));
+  };
+  l.ws.onmessage = (m) => {
+    let msg; try { msg = JSON.parse(m.data); } catch { return; }
+    if (msg[0] === 'EVENT' && msg[1] === SUB && msg[2]) onAppEvent(msg[2]).catch(() => {});
+  };
+  l.ws.onclose = () => { l.open = false; if (!l.closing && links.get(url) === l) scheduleRetry(url, l); };
+  l.ws.onerror = () => {};
+}
+
+function scheduleRetry(url, l) {
+  l.retry = Math.min(l.retry + 1, 6);
+  l.timer = setTimeout(() => { if (links.get(url) === l) openLink(url); }, 1000 * 2 ** l.retry);
+}
+
+// Each request is answered once, even if several relays (or a restarted worker) deliver it again.
+const handled = new Set();
+async function seenBefore(id) {
+  if (handled.has(id)) return true;
+  handled.add(id);
+  const { appSeen = [] } = await session.get('appSeen');
+  if (appSeen.includes(id)) return true;
+  await session.set({ appSeen: [...appSeen.slice(-300), id] });
+  return false;
+}
+
+async function onAppEvent(ev) {
+  if (ev?.kind !== N46.KIND_NIP46 || typeof ev.content !== 'string' || ev.content.length > 200_000) return;
+  if (nowS() - ev.created_at > N46.MAX_AGE_S) return;
+  const to = ev.tags?.find((t) => t[0] === 'p')?.[1];
+  let list = await apps();
+  let app = list.find((a) => a.signerPk === to);
+  if (!app) return;
+  if (app.clientPubkey && ev.pubkey !== app.clientPubkey) return;
+  if (await seenBefore(ev.id)) return;
+  if (!(await verifyEvent(ev))) return;
+  const sk = hexToBytes(app.signerSk), peer = hexToBytes(ev.pubkey);
+  const legacy = N46.isNip04(ev.content);
+  let body;
+  try { body = legacy ? await nip04.decrypt(sk, peer, ev.content) : await nip44.decrypt(ev.content, await nip44.getConversationKey(sk, peer)); } catch { return; }
+  const req = N46.readRequest(body);
+  if (!req) return;
+
+  if (!app.clientPubkey) {
+    // A bunker:// link waiting for its app: only a connect with the one-time secret binds it.
+    if (req.method !== 'connect' || !app.secret || req.params[1] !== app.secret || Date.now() - app.createdAt > BUNKER_TTL_MS) return;
+    const meta = N46.clientMeta(req.params[3]);
+    list = await apps();
+    app = list.find((a) => a.id === app.id);
+    if (!app || app.clientPubkey) return;
+    Object.assign(app, { clientPubkey: ev.pubkey, secret: null, pending: false, name: app.name || meta.name || 'Connected app', url: app.url || meta.url, lastUsed: Date.now() });
+    await saveApps(list);
+    await setPolicy(appOrigin(app), app.identityId, 'getPublicKey', 'allow');
+    ext.runtime.sendMessage({ type: 'apps:changed' }).catch(() => {});
+    return replyApp(app, req.id, 'ack', null, legacy);
+  }
+
+  let mapped;
+  try { mapped = N46.mapRequest(req.method, req.params); } catch (e) { return replyApp(app, req.id, null, e.message, legacy); }
+  if ('local' in mapped) {
+    await replyApp(app, req.id, mapped.local, null, legacy);
+    if (mapped.logout) await removeApp({ id: app.id });
+    return;
+  }
+  if (mapped.relays) {
+    const s = await settings();
+    return replyApp(app, req.id, JSON.stringify(Object.fromEntries(s.relays.map((r) => [r, { read: true, write: true }]))), null, legacy);
+  }
+  const profile = (await profiles()).find((p) => p.id === app.identityId);
+  if (!profile) return replyApp(app, req.id, null, 'identity removed', legacy);
+  touchApp(app.id);
+  try {
+    const value = await authorize(appOrigin(app), profile, mapped.nip07, mapped.params);
+    await replyApp(app, req.id, N46.resultString(mapped.nip07, value), null, legacy);
+  } catch (e) {
+    await replyApp(app, req.id, null, e?.message || 'Rejected', legacy);
+  }
+}
+
+async function touchApp(id) {
+  const list = await apps();
+  const a = list.find((x) => x.id === id);
+  if (a) { a.lastUsed = Date.now(); await saveApps(list); }
+}
+
+async function replyApp(app, reqId, result, error, legacy = false) {
+  const sk = hexToBytes(app.signerSk), peer = hexToBytes(app.clientPubkey);
+  const body = JSON.stringify(error ? { id: reqId, result: result ?? '', error } : { id: reqId, result });
+  const content = legacy ? await nip04.encrypt(sk, peer, body) : await nip44.encrypt(body, await nip44.getConversationKey(sk, peer));
+  const ev = await finalizeEvent({ kind: N46.KIND_NIP46, created_at: nowS(), tags: [['p', app.clientPubkey]], content }, sk);
+  return publishApp(app, ev);
+}
+
+async function publishApp(app, ev) {
+  let sent = 0;
+  const cold = [];
+  for (const url of app.relays) {
+    const l = links.get(url);
+    if (l?.open) { try { l.ws.send(JSON.stringify(['EVENT', ev])); sent++; } catch { cold.push(url); } } else cold.push(url);
+  }
+  if (cold.length) sent += await publishRelays(cold, ev, { timeoutMs: 6000 });
+  return sent;
+}
+
+async function connectApp({ uri, identityId }) {
+  const link = N46.parseLink(uri);
+  if (link.type !== 'nostrconnect') throw new Error('That\u2019s a bunker:// link, which goes into the app, not here');
+  const profile = (await profiles()).find((p) => p.id === identityId) || (await activeProfile());
+  if (!profile) throw new Error('Add a key first');
+  const list = await apps();
+  if (list.some((a) => a.clientPubkey === link.pubkey)) throw new Error('That app is already connected');
+  const sk = generateSecretKey();
+  const app = {
+    id: bytesToHex(randomBytes(6)), clientPubkey: link.pubkey, signerSk: bytesToHex(sk), signerPk: bytesToHex(getPublicKey(sk)),
+    relays: link.relays, identityId: profile.id, name: link.name || 'Connected app', url: link.url, perms: link.perms,
+    createdAt: Date.now(), lastUsed: Date.now(), pending: false, secret: null,
+  };
+  await saveApps([...list, app]);
+  await setPolicy(appOrigin(app), profile.id, 'getPublicKey', 'allow');
+  await ensureLinks();
+  // The connect answer goes to the app with its own secret as the result; the app checks it before trusting us.
+  const sent = await replyApp(app, bytesToHex(randomBytes(8)), link.secret);
+  if (!sent) {
+    await removeApp({ id: app.id });
+    throw new Error('None of the app\u2019s relays answered. Check your connection and try again.');
+  }
+  return publicApp(app);
+}
+
+async function bunkerApp({ identityId }) {
+  const profile = (await profiles()).find((p) => p.id === identityId) || (await activeProfile());
+  if (!profile) throw new Error('Add a key first');
+  const s = await settings();
+  const relays = s.relays.map(N46.cleanRelay).filter(Boolean).slice(0, 3);
+  if (!relays.length) throw new Error('Add a wss:// relay in Settings first');
+  const list = (await apps()).filter((a) => !(a.pending && Date.now() - a.createdAt > BUNKER_TTL_MS));
+  const sk = generateSecretKey();
+  const app = {
+    id: bytesToHex(randomBytes(6)), clientPubkey: null, signerSk: bytesToHex(sk), signerPk: bytesToHex(getPublicKey(sk)),
+    relays, identityId: profile.id, name: '', url: '', perms: [], createdAt: Date.now(), lastUsed: 0, pending: true, secret: bytesToHex(randomBytes(12)),
+  };
+  await saveApps([...list, app]);
+  await ensureLinks();
+  return { ...publicApp(app), link: N46.bunkerLink(app.signerPk, relays, app.secret) };
+}
+
+async function removeApp({ id }) {
+  const list = await apps();
+  const a = list.find((x) => x.id === id);
+  await saveApps(list.filter((x) => x.id !== id));
+  if (a) {
+    const { perms = {} } = await getL('perms');
+    delete perms[appOrigin(a)];
+    await setL({ perms });
+    for (const [pid, p] of [...pending]) if (p.origin === appOrigin(a)) { pending.delete(pid); p.reject(new Error('Disconnected')); }
+    notifyPromptChanged();
+  }
+  await ensureLinks();
+  ext.runtime.sendMessage({ type: 'apps:changed' }).catch(() => {});
+  return true;
+}
+
+function publicApp(a) {
+  const live = a.relays.filter((u) => links.get(u)?.open).length;
+  return {
+    id: a.id, origin: appOrigin(a), name: a.name, url: a.url, identityId: a.identityId, relays: a.relays, perms: a.perms || [],
+    createdAt: a.createdAt, lastUsed: a.lastUsed, pending: !!a.pending, expired: !!a.pending && Date.now() - a.createdAt > BUNKER_TTL_MS, live,
+  };
+}
+
+async function appsList() {
+  const list = await apps();
+  const keep = list.filter((a) => !(a.pending && Date.now() - a.createdAt > BUNKER_TTL_MS));
+  if (keep.length !== list.length) { await saveApps(keep); ensureLinks(); }
+  return keep.filter((a) => !a.pending).map(publicApp);
+}
+
 // ---------- alarms ----------
 async function scheduleAlarms() {
   const s = await settings();
   await ext.alarms.create('poll', { periodInMinutes: Math.max(1, Number(s.pollMin) || 1), delayInMinutes: 0.1 });
   await ext.alarms.create('autolock', { periodInMinutes: 1 });
+  await ext.alarms.create('apps', { periodInMinutes: 1 });
 }
 
 ext.alarms.onAlarm.addListener(async (a) => {
   if (a.name === 'poll') poll({}).catch(() => {});
+  if (a.name === 'apps') ensureLinks().catch(() => {});
   if (a.name === 'autolock') {
     const s = await settings();
     const sess = await getSession();
@@ -807,6 +1041,11 @@ const UI = {
   },
   promptList,
   promptDecide,
+  apps: appsList,
+  connectApp,
+  bunkerApp,
+  removeApp,
+  async bunkerStatus({ id }) { const a = (await apps()).find((x) => x.id === id); return a ? { connected: !a.pending, name: a.name } : { gone: true }; },
   touch,
   syncPictures,
   uploadPicture,
@@ -843,3 +1082,4 @@ ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 scheduleAlarms();
 updateBadge();
+ensureLinks().catch(() => {});

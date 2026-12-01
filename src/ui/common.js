@@ -46,6 +46,7 @@ const P = {
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
   camera: '<path d="M4 8.5A2.5 2.5 0 016.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0120 8.5v8a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5z"/><circle cx="12" cy="12.5" r="3.5"/>',
   link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+  terminal: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7 10l3 2.5L7 15M12.5 15H17"/>',
   pen: '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 013 3L8 18.5z"/><path d="M13.5 7l3 3"/>',
   // alert kinds
   sale: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6.5a3 3 0 016 0V8"/>',
@@ -204,6 +205,9 @@ const KINDS = {
   30000: 'update a people list', 30003: 'update your bookmarks', 30023: 'publish an article', 30078: 'save app data',
   30402: 'publish a product listing', 30405: 'publish a collection', 30406: 'publish a shipping option',
   31990: 'publish app info', 24242: 'upload to Blossom',
+  1617: 'send a git patch', 1618: 'open a pull request', 1619: 'update a pull request', 1621: 'open an issue',
+  1630: 'mark as open', 1631: 'mark as merged', 1632: 'close it', 1633: 'mark as draft',
+  30617: 'announce a git repository', 30618: 'publish repository state',
 };
 export function describe(item) {
   switch (item.method) {

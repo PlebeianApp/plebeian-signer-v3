@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 (2026-12-01)
+- Connect an app (NIP-46 remote signing): paste an app's `nostrconnect://` link, or give it a one-time `bunker://` link that works for 10 minutes. Tested with ngit 3.2.0 (`ngit account login`).
+- Each connection has its own key. Requests go through the same approval window, labelled with the app's name; only "read public key" is allowed automatically. Disconnecting, or the app logging out, deletes the connection key and its permissions.
+- Approvals read git events by name: announce a repository, publish repository state, send a patch, open a pull request or issue, and status changes.
+- See [docs/ADR-0001](docs/ADR-0001-connect-an-app.md).
+
 ## 1.3.1 (2026-12-01)
 - The approval window pins Decline, Allow once and Hold to always allow at the bottom. Only the request scrolls, so long events (such as bids carrying Cashu proofs) can't push the buttons off screen.
 - The window opens a little taller (680 px), and a test checks the buttons stay visible at 640, 560 and 480 px.

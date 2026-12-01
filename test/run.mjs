@@ -227,6 +227,106 @@ await pop.waitForSelector('#add');
 await pop.click('#add');
 await shot(pop, '14-add-sheet');
 
+// ---- Connect an app (NIP-46): a simulated ngit on the local relay ----
+{
+  const { WebSocket: WS } = await import('ws');
+  const client = (name) => {
+    const sk = generateSecretKey(), pk = bytesToHex(getPublicKey(sk));
+    const ws = new WS('ws://127.0.0.1:7777'), got = [], waiters = [];
+    let signer = null;
+    ws.on('message', async (raw) => {
+      const m = JSON.parse(raw); if (m[0] !== 'EVENT') return;
+      try {
+        const body = JSON.parse(await nip44.decrypt(m[2].content, await nip44.getConversationKey(sk, hexToBytes(m[2].pubkey))));
+        got.push({ ...body, from: m[2].pubkey }); waiters.splice(0).forEach((f) => f());
+      } catch {}
+    });
+    const opened = new Promise((r) => ws.on('open', () => { ws.send(JSON.stringify(['REQ', 'c', { kinds: [24133], '#p': [pk] }])); r(); }));
+    const waitFor = async (pred, ms = 15000) => { const t0 = Date.now(); for (;;) { const hit = got.find(pred); if (hit) return hit; if (Date.now() - t0 > ms) return null; await new Promise((r) => { waiters.push(r); setTimeout(r, 300); }); } };
+    const call = async (method, params = [], ms) => {
+      const id = bytesToHex(randomBytes(6));
+      const content = await nip44.encrypt(JSON.stringify({ id, method, params }), await nip44.getConversationKey(sk, hexToBytes(signer)));
+      const ev = await finalizeEvent({ kind: 24133, created_at: Math.floor(Date.now() / 1000), tags: [['p', signer]], content }, sk);
+      ws.send(JSON.stringify(['EVENT', ev]));
+      return waitFor((r) => r.id === id, ms);
+    };
+    return { sk, pk, ws, opened, waitFor, call, setSigner: (s) => (signer = s), get signer() { return signer; } };
+  };
+
+  const c = client('ngit'); await c.opened;
+  const uri = `nostrconnect://${c.pk}?relay=${encodeURIComponent('ws://127.0.0.1:7777')}&secret=s3cr3t&name=ngit&perms=sign_event:1621`;
+  await pop.bringToFront(); await pop.reload(); await pop.waitForSelector('[data-t="sites"]');
+  await pop.click('[data-t="sites"]'); await pop.waitForSelector('#capp');
+  await shot(pop, '20-apps-empty');
+  await pop.click('#capp'); await pop.waitForSelector('#cu');
+  await pop.fill('#cu', uri);
+  await shot(pop, '21-connect-sheet');
+  await pop.click('#cgo');
+  const hello = await c.waitFor((r) => r.result === 's3cr3t');
+  console.log('nostrconnect answered with the secret', !!hello);
+  c.setSigner(hello?.from);
+  await pop.waitForSelector('.appcard', { timeout: 8000 });
+  await shot(pop, '22-app-connected');
+  console.log('app card shows ngit', (await pop.textContent('.appcard')).includes('ngit'));
+  console.log('fresh connection key, not the identity key', hello?.from !== shop.pubkey && hello?.from !== personal.pubkey);
+  const gp = await c.call('get_public_key');
+  const st2 = (await ui('state')).result; const activePk = st2.profiles.find((p) => p.id === st2.activeId).pubkey;
+  console.log('get_public_key without a prompt', gp?.result === activePk);
+  console.log('ping', (await c.call('ping'))?.result === 'pong');
+  console.log('unknown method errors', !!(await c.call('sign_schnorr', ['00']))?.error);
+
+  const sigQ = c.call('sign_event', [JSON.stringify({ kind: 1621, content: 'The bunker link should expire', tags: [['a', '30617:x:plebeian-signer-v3'], ['subject', 'Bunker expiry']], created_at: Math.floor(Date.now() / 1000) })], 30000);
+  const pr = await ctx.waitForEvent('page', { predicate: (p) => p.url().includes('prompt.html') });
+  await pr.setViewportSize({ width: 400, height: 640 });
+  await pr.waitForSelector('[data-d="once"]');
+  const pill = await pr.textContent('.site-pill'), verb = await pr.textContent('.verb');
+  console.log('prompt names the app', pill.includes('ngit') && pill.includes('app'), JSON.stringify(pill));
+  console.log('prompt reads the git kind', /issue/.test(verb), JSON.stringify(verb));
+  await shot(pr, '23-app-prompt');
+  await pr.click('[data-d="once"]');
+  const sr = await sigQ;
+  let sev = null; try { sev = JSON.parse(sr?.result); } catch {}
+  console.log('sign_event valid and from the identity', !!sev && await verifyEvent(sev) && sev.pubkey === activePk && sev.kind === 1621);
+
+  // Requests from someone else to the same connection key are ignored.
+  const stranger = client('x'); await stranger.opened; stranger.setSigner(c.signer);
+  console.log('stranger ignored', (await stranger.call('ping', [], 3000)) === null);
+  stranger.ws.close();
+
+  const lo = await c.call('logout');
+  console.log('logout acks', lo?.result === 'ack');
+  await wait(800);
+  console.log('logout removes the app', (await ui('apps')).result.length === 0);
+  console.log('logout removes its permissions', !Object.keys((await ui('perms')).result).some((o) => o.startsWith('app:')));
+  c.ws.close();
+
+  // bunker:// link, copied into the app
+  const b = client('ngit-bunker'); await b.opened;
+  await pop.reload(); await pop.waitForSelector('[data-t="sites"]'); await pop.click('[data-t="sites"]'); await pop.waitForSelector('#capp');
+  await pop.click('#capp'); await pop.waitForSelector('#bgo'); await pop.click('#bgo');
+  await pop.waitForSelector('#bl');
+  await shot(pop, '24-bunker-link');
+  const link = await pop.inputValue('#bl');
+  const u = new URL(link.replace('bunker://', 'http://'));
+  const bpk = u.host, bsecret = u.searchParams.get('secret');
+  console.log('bunker link has relay and secret', u.searchParams.get('relay') === 'ws://127.0.0.1:7777' && bsecret?.length === 24);
+  b.setSigner(bpk);
+  console.log('wrong secret ignored', (await b.call('connect', [bpk, 'nope'], 3000)) === null);
+  const ack = await b.call('connect', [bpk, bsecret, '', JSON.stringify({ name: 'ngit' })]);
+  console.log('bunker connect acks', ack?.result === 'ack');
+  await pop.waitForSelector('.appcard', { timeout: 8000 });
+  console.log('bunker app listed with its name', (await pop.textContent('.appcard')).includes('ngit'));
+  console.log('bunker get_public_key', (await b.call('get_public_key'))?.result === activePk);
+  const reuse = client('late'); await reuse.opened; reuse.setSigner(bpk);
+  console.log('bunker secret works once', (await reuse.call('connect', [bpk, bsecret], 3000)) === null);
+  reuse.ws.close();
+  await shot(pop, '25-bunker-connected');
+  await pop.click('[data-unapp]'); await wait(900);
+  console.log('disconnect removes it', (await ui('apps')).result.length === 0 && !(await pop.$('.appcard')));
+  console.log('after disconnect requests are ignored', (await b.call('ping', [], 3000)) === null);
+  b.ws.close();
+}
+
 // lock + locked signing request
 await ui('lock');
 await pop.reload();
