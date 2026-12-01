@@ -82,7 +82,7 @@ export const cardVars = (h) => `--a:hsl(${h} 100% 84%);--b:hsl(${(h + 32) % 360}
 export const initial = (p) => esc(((p?.name || '?').trim()[0] || '?').toUpperCase());
 export const orb = (p, size = 40, extra = '') => `<span class="orb s${size}${p?.picture ? ' pic' : ''}" style="${orbVars(hueOf(p))}" ${extra}><b>${initial(p)}</b>${p?.picture ? `<img class="av" src="${esc(p.picture)}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">` : ''}</span>`;
 // Pictures that fail to load fall back to the initial.
-document.addEventListener('error', (e) => { const t = e.target; if (t?.classList?.contains('av')) { t.closest('.orb')?.classList.remove('pic'); t.remove(); } }, true);
+document.addEventListener('error', (e) => { const t = e.target; if (t?.classList?.contains('av')) { t.closest('.orb')?.classList.remove('pic'); t.remove(); } else if (t?.classList?.contains('bnr')) { t.closest('.idcard')?.classList.remove('has-bnr'); t.remove(); } }, true);
 export const siteHue = (host) => { let h = 0; for (const c of host) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 export const favicon = (host, cls = 'fav') => { const h = siteHue(host); const ch = (host.replace(/^www\./, '')[0] || '?'); return `<span class="${cls}" style="background:linear-gradient(135deg,hsl(${h} 80% 62%),hsl(${(h + 40) % 360} 85% 70%))">${esc(/\d/.test(ch) ? '#' : ch)}</span>`; };
 
