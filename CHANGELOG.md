@@ -3,7 +3,7 @@
 ## 1.5.0 (2026-12-01)
 - Identity cards show the identity's Nostr profile banner as their background, with a soft shade so the name and key stay readable. Cards without a banner keep their colour gradient.
 - Cards are shorter (128 px instead of 196 px) and the previous and next cards peek in at the sides. Click a peeking card, a dot, or use the arrow keys to switch identity; swiping still works.
-- Banners are refreshed from each identity's profile (kind 0 `banner`) when the signer unlocks.
+- Banners are refreshed from each identity's profile (kind 0 `banner`) when the signer unlocks and when the popup opens (at most every 10 minutes, or straight away for identities never checked), so they appear after upgrading without locking first.
 
 ## 1.4.0 (2026-12-01)
 - Connect an app (NIP-46 remote signing): paste an app's `nostrconnect://` link, or give it a one-time `bunker://` link that works for 10 minutes. Tested with ngit 3.2.0 (`ngit account login`).

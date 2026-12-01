@@ -35,4 +35,8 @@ await pop.screenshot({ path: `${OUT}/2-after-click.png` });
 console.log('active after click', (await ui('state')).result.activeId !== a.id);
 await pop.evaluate(() => document.querySelector('.app').dataset.theme = 'daylight'); await wait(600);
 await pop.screenshot({ path: `${OUT}/3-daylight.png` });
+// Upgrade case: identities saved by 1.4.0 have no banner field and the vault stays unlocked.
+await sw.evaluate(async () => { const { profiles } = await chrome.storage.local.get('profiles'); for (const p of profiles) delete p.banner; await chrome.storage.local.set({ profiles, profileSyncAt: 0 }); });
+await pop.reload(); await pop.waitForSelector('#deck'); await wait(2500);
+console.log('banners after upgrade without unlocking', await pop.locator('img.bnr').count() === 2);
 await ctx.close(); process.exit(0);

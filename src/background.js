@@ -255,7 +255,7 @@ async function syncPictures({ ids, force = false } = {}) {
   let changed = 0;
   await Promise.all(list.filter((p) => !ids || ids.includes(p.id)).map(async (p) => {
     const { found, meta } = await readProfile(p.pubkey);
-    if (!found) return;
+    if (!found) { if (!('banner' in p)) p.banner = null; return; }
     if (force || !p.picture) {
       const pic = safeUrl(meta.picture || meta.image);
       if (pic && pic !== p.picture) { p.picture = pic; changed++; }
@@ -1054,6 +1054,15 @@ const UI = {
   async bunkerStatus({ id }) { const a = (await apps()).find((x) => x.id === id); return a ? { connected: !a.pending, name: a.name } : { gone: true }; },
   touch,
   syncPictures,
+  // Called when the popup opens: refreshes banners and pictures at most every 10 minutes,
+  // or straight away when an identity has never been checked for a banner.
+  async syncProfiles() {
+    const { profileSyncAt = 0 } = await getL('profileSyncAt');
+    const unchecked = (await profiles()).some((p) => !('banner' in p));
+    if (!unchecked && Date.now() - profileSyncAt < 600_000) return { changed: 0 };
+    await setL({ profileSyncAt: Date.now() });
+    return syncPictures();
+  },
   uploadPicture,
   setPicture,
 };

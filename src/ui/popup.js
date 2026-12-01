@@ -71,6 +71,12 @@ async function refresh() {
   [S.feed, S.perms, S.nodes, S.apps] = await Promise.all([send('feed'), send('perms'), send('nodes'), send('apps').catch(() => [])]);
   send('touch').catch(() => {});
   main();
+  // Banners live in each identity's public profile; pull any changes and redraw the cards.
+  send('syncProfiles').then(async (r) => {
+    if (!r?.changed) return;
+    S.st = await send('state');
+    if (S.tab === 'keys' && !document.querySelector('.sheet.open')) { topbar(true); tabKeys(false); }
+  }).catch(() => {});
 }
 
 // ---------- onboarding ----------
