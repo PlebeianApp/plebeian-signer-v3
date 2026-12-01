@@ -12,7 +12,7 @@ applyTheme(app);
 app.innerHTML = '<div class="banner" id="banner" role="status"></div><div id="top"></div><div class="stage" id="stage"></div><div id="tabs"></div><div id="layer"></div>';
 ambient(app);
 
-const S = { st: null, feed: [], perms: {}, tab: 'keys', filter: 'all', screen: null };
+const S = { st: null, feed: [], perms: {}, apps: [], tab: 'keys', filter: 'all', screen: null };
 const LOGO = 'icons/logo.svg';
 const DAY = 86400;
 const active = () => S.st.profiles.find((p) => p.id === S.st.activeId) || S.st.profiles[0];
@@ -52,7 +52,7 @@ function tabbar(on) {
   const n = unread();
   const tabs = [['keys', 'key', 'Keys'], ['alerts', 'bell', 'Alerts'], ['sites', 'globe', 'Sites'], ['settings', 'gear', 'Settings']];
   t.innerHTML = `<nav class="tabbar glass strong" aria-label="Sections"><span class="glide"></span>${tabs.map(([k, i, l]) => `<button data-t="${k}" aria-label="${l}">${icon(i)}${l}${k === 'alerts' && n ? `<span class="pip">${n > 99 ? '99+' : n}</span>` : ''}</button>`).join('')}</nav>`;
-  $$('[data-t]', t).forEach((b) => (b.onclick = async () => { if (S.tab === b.dataset.t) return; S.tab = b.dataset.t; glide(); try { [S.feed, S.perms] = await Promise.all([send('feed'), send('perms')]); } catch {} if (S.tab === b.dataset.t) renderTab(); }));
+  $$('[data-t]', t).forEach((b) => (b.onclick = async () => { if (S.tab === b.dataset.t) return; S.tab = b.dataset.t; glide(); try { [S.feed, S.perms, S.apps] = await Promise.all([send('feed'), send('perms'), send('apps')]); } catch {} if (S.tab === b.dataset.t) renderTab(); }));
   glide();
 }
 function glide() {
@@ -68,7 +68,7 @@ async function refresh() {
   if (!S.st.setUp) return welcome();
   if (S.st.locked) return unlockScreen();
   if (!S.st.profiles.length) return firstIdentity();
-  [S.feed, S.perms, S.nodes] = await Promise.all([send('feed'), send('perms'), send('nodes')]);
+  [S.feed, S.perms, S.nodes, S.apps] = await Promise.all([send('feed'), send('perms'), send('nodes'), send('apps').catch(() => [])]);
   send('touch').catch(() => {});
   main();
 }
@@ -345,11 +345,24 @@ function tabAlerts(fresh) {
 }
 
 // ---------- sites ----------
+const permChips = (o, byId) => {
+  const ids = Object.keys(S.perms[o] || {});
+  return ids.flatMap((i) => Object.entries(S.perms[o][i]).map(([k, v]) => `<span class="perm ${v === 'allow' ? '' : 'deny'}" title="${v === 'allow' ? 'Always allowed' : 'Always blocked'}${ids.length > 1 ? ` \u00b7 ${esc(byId[i]?.name || '')}` : ''}">${icon(v === 'allow' ? 'check' : 'x')}${esc(permLabel(k))}<button data-o="${esc(o)}" data-i="${esc(i)}" data-k="${esc(k)}" aria-label="Remove">${icon('x')}</button></span>`)).join('');
+};
+function appsSection(byId) {
+  const list = S.apps || [];
+  return `<div class="sect" style="margin-top:6px"><span class="h3">Connected apps</span><button class="btn sm" id="capp">${icon('link')}Connect an app</button></div>
+    ${list.map((a) => `<div class="site glass appcard" data-app="${esc(a.id)}"><div class="row"><span class="fav brand app-ico">${icon('terminal')}</span>
+      <div class="grow" style="min-width:0"><div style="font-weight:720;overflow:hidden;text-overflow:ellipsis">${esc(a.name || 'Connected app')}</div>
+      <div class="small muted"><span class="relay inline"><i class="${a.live ? '' : 'idle'}"></i></span>${a.live ? 'Listening' : 'Connecting\u2026'} \u00b7 as ${esc(byId[a.identityId]?.name || 'removed identity')}${a.lastUsed ? ` \u00b7 ${esc(timeAgo(Math.floor(a.lastUsed / 1000)))}` : ''}</div></div>
+      <button class="btn sm quiet danger" data-unapp="${esc(a.id)}">Disconnect</button></div>
+      <div class="perms">${permChips(a.origin, byId)}</div></div>`).join('') || `<div class="note glass">${icon('link')}<span>Let an app outside the browser, such as ngit, ask this signer for signatures. Your keys stay here, and every request still asks you.</span></div>`}`;
+}
 function tabSites(fresh) {
-  const origins = Object.keys(S.perms).sort();
+  const origins = Object.keys(S.perms).filter((o) => !o.startsWith('app:')).sort();
   const byId = Object.fromEntries(S.st.profiles.map((p) => [p.id, p]));
-  const html = `
-    <div class="sect" style="margin-top:6px"><span class="h3">Connected sites</span><span class="small muted">${origins.length} ${origins.length === 1 ? 'site' : 'sites'}</span></div>
+  const html = `${appsSection(byId)}
+    <div class="sect"><span class="h3">Connected sites</span><span class="small muted">${origins.length} ${origins.length === 1 ? 'site' : 'sites'}</span></div>
     ${origins.map((o) => {
       let host = o; try { host = new URL(o).host; } catch {}
       const ids = Object.keys(S.perms[o]);
@@ -364,6 +377,12 @@ function tabSites(fresh) {
     b.closest('.perm').classList.add('gone');
     await send('revoke', { origin: b.dataset.o, identityId: b.dataset.i, key: b.dataset.k });
     S.perms = await send('perms'); setTimeout(() => tabSites(false), 380);
+  }));
+  $('#capp', el).onclick = connectSheet;
+  $$('[data-unapp]', el).forEach((b) => (b.onclick = async () => {
+    const card = b.closest('.site'); card.style.transition = 'all .5s var(--ease)'; card.style.opacity = 0; card.style.transform = 'translateX(30px)';
+    await send('removeApp', { id: b.dataset.unapp }); [S.apps, S.perms] = await Promise.all([send('apps'), send('perms')]);
+    setTimeout(() => tabSites(false), 420); toast('App disconnected');
   }));
   $$('[data-forget]', el).forEach((b) => (b.onclick = async () => {
     const card = b.closest('.site'); card.style.transition = 'all .5s var(--ease)'; card.style.opacity = 0; card.style.transform = 'translateX(30px)';
@@ -430,6 +449,58 @@ function tabSettings(fresh) {
   };
 }
 
+// ---------- connect an app (NIP-46) ----------
+function connectSheet() {
+  const act = active();
+  const ids = S.st.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === act?.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  const body = openSheet(`
+    <div class="h2">Connect an app</div>
+    <div class="sub">For apps that can\u2019t use the browser, such as ngit. Your key stays here and every signature still asks you.</div>
+    <form id="cf" autocomplete="off">
+      <label class="field"><span>Paste the app\u2019s nostrconnect:// link</span><textarea class="input mono linkbox" id="cu" rows="3" spellcheck="false" placeholder="nostrconnect://\u2026"></textarea></label>
+      ${S.st.profiles.length > 1 ? `<label class="field"><span>Sign as</span><select class="select selectwide" id="cid">${ids}</select></label>` : ''}
+      <div class="err" id="cerr"></div>
+      <button class="btn primary block" type="submit" id="cgo">${icon('link')}Connect</button>
+    </form>
+    <div class="or"><span>or</span></div>
+    <div id="bk"><button class="btn block" id="bgo">${icon('key')}Give the app a bunker:// link</button>
+      <p class="small muted" style="text-align:center;margin:8px 0 0">For apps that ask for a bunker URL instead.</p></div>`);
+  const ident = () => $('#cid', body)?.value || act?.id;
+  setTimeout(() => $('#cu', body)?.focus(), 250);
+  $('#cf', body).onsubmit = async (e) => {
+    e.preventDefault();
+    const b = $('#cgo', body); b.disabled = true; b.innerHTML = `${icon('refresh', 'spin')}Connecting\u2026`; $('#cerr', body).textContent = '';
+    try {
+      const a = await send('connectApp', { uri: $('#cu', body).value, identityId: ident() });
+      [S.apps, S.perms] = await Promise.all([send('apps'), send('perms')]);
+      closeSheet(); motes(10); toast(`${a.name} connected`); if (S.tab === 'sites') setTimeout(() => tabSites(false), 200);
+    } catch (x) { $('#cerr', body).textContent = x.message; shake($('#cu', body)); b.disabled = false; b.innerHTML = `${icon('link')}Connect`; }
+  };
+  $('#bgo', body).onclick = async () => {
+    const box = $('#bk', body);
+    try {
+      const r = await send('bunkerApp', { identityId: ident() });
+      $('#cf', body).style.display = 'none'; $('.or', body).style.display = 'none';
+      box.innerHTML = `<label class="field"><span>Copy this into the app</span><textarea class="input mono linkbox" id="bl" rows="4" readonly spellcheck="false">${esc(r.link)}</textarea></label>
+        <button class="btn block" id="bcopy">${icon('copy')}Copy bunker link</button>
+        <p class="small muted wait" id="bwait">${icon('refresh', 'spin')}Waiting for the app \u00b7 works once, for 10 minutes</p>`;
+      $('#bcopy', box).onclick = () => copy(r.link, 'Bunker link copied');
+      const gen = sheetGen, t0 = Date.now();
+      const tick = async () => {
+        if (gen !== sheetGen || !document.contains(box)) return;
+        const st = await send('bunkerStatus', { id: r.id }).catch(() => ({ gone: true }));
+        if (st.connected) {
+          [S.apps, S.perms] = await Promise.all([send('apps'), send('perms')]);
+          closeSheet(); motes(10); toast(`${st.name || 'App'} connected`); if (S.tab === 'sites') setTimeout(() => tabSites(false), 200); return;
+        }
+        if (st.gone || Date.now() - t0 > 10 * 60_000) { $('#bwait', box).textContent = 'This link has expired. Close and make a new one.'; return; }
+        setTimeout(tick, 1500);
+      };
+      setTimeout(tick, 1500);
+    } catch (x) { toast(x.message); }
+  };
+}
+
 // ---------- sheets ----------
 let sheetGen = 0;
 function openSheet(html) {
@@ -439,7 +510,7 @@ function openSheet(html) {
   requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.add('open')));
   scrim.addEventListener('click', closeSheet);
   let sy = 0, dy = 0, down = false;
-  sheet.addEventListener('pointerdown', (e) => { if (e.target.closest('button,input,select,.hue,.secret,label')) return; if (sheet.scrollTop > 0) return; down = true; sy = e.clientY; dy = 0; sheet.setPointerCapture(e.pointerId); });
+  sheet.addEventListener('pointerdown', (e) => { if (e.target.closest('button,input,textarea,select,.hue,.secret,label')) return; if (sheet.scrollTop > 0) return; down = true; sy = e.clientY; dy = 0; sheet.setPointerCapture(e.pointerId); });
   sheet.addEventListener('pointermove', (e) => { if (!down) return; dy = Math.max(0, e.clientY - sy); if (dy > 4) sheet.classList.add('dragging'); sheet.style.transform = `translateY(${dy}px)`; scrim.style.opacity = 1 - dy / 500; });
   const up = () => { if (!down) return; down = false; sheet.classList.remove('dragging'); sheet.style.transform = ''; scrim.style.opacity = ''; if (dy > 110) closeSheet(); };
   sheet.addEventListener('pointerup', up); sheet.addEventListener('pointercancel', up);
@@ -602,6 +673,10 @@ function banner(item) {
   clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('show'), 6000);
 }
 ext.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === 'apps:changed' && S.st && !S.st.locked) {
+    Promise.all([send('apps'), send('perms')]).then(([a, p]) => { S.apps = a; S.perms = p; if (S.tab === 'sites' && !$('#layer .sheet')) tabSites(false); }).catch(() => {});
+    return;
+  }
   if (msg?.type !== 'feed:changed' || !S.st || S.st.locked || !S.st.profiles.length) return;
   (async () => {
     const before = new Set(S.feed.map((f) => f.id));

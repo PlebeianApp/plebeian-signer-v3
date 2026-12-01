@@ -36,10 +36,24 @@ Needs Firefox 140 or newer. If Firefox asks, allow the extension on all sites so
 - **Read on one, read on both (1.3.0):** an alert you read on the market shows as read here, and one you read here shows as read on the market. Each key keeps one encrypted Nostr event (kind 30078, `plebeian:read-marks`, NIP-44 to yourself) holding the time up to which you have read each stream. Relays only see that the event exists, not what it covers. Read marks only ever go up, so two devices can never un-read each other. This needs the signer to be unlocked; while it is locked, reads stay on this device until the next unlock.
 - **Buttons always in reach (1.3.1):** the approval window pins Decline, Allow once and Hold to always allow to the bottom. Only the request above them scrolls, so a long event (such as a bid with Cashu proofs) can no longer push them off screen, even in a short window.
 
+- **Connect an app (1.4.0):** apps that can't use the browser, such as [ngit](https://ngit.dev), can ask this signer for signatures over Nostr relays (NIP-46). Paste the app's `nostrconnect://` link under **Sites › Connect an app**, or copy a one-time `bunker://` link into the app. Each app gets its own connection key; your identity keys never leave the vault. Requests show in the normal approval window with the app's name, and you can disconnect it at any time. See [docs/ADR-0001](docs/ADR-0001-connect-an-app.md).
+
+## Log in to ngit with Plebeian Signer
+
+1. Run this, then copy the `nostrconnect://` link it prints:
+
+   ```bash
+   ngit account login --interactive
+   ```
+
+2. Open Plebeian Signer › **Sites** › **Connect an app**, paste the link, pick the identity and press **Connect**. ngit logs in as that identity.
+
+Or press **Give the app a bunker:// link** instead, copy it, and run `ngit account login --bunker-url "<link>"`. Keep the signer's browser open while ngit signs; each signature asks you in the approval window.
+
 ## Privacy
 
 - No analytics, trackers, remote fonts or remote images. Avatars are drawn locally.
-- The extension only connects to the relays listed in Settings (defaults: relay.plebeian.market, nos.lol, relay.primal.net), plus the relays of any Plebeian market you have paired.
+- The extension only connects to the relays listed in Settings (defaults: relay.plebeian.market, nos.lol, relay.primal.net), plus the relays of any Plebeian market you have paired and of any app you have connected.
 - Public keys, nicknames and site permissions are stored unencrypted so alerts can work while locked. Private keys are only ever stored encrypted.
 
 ## Security notes

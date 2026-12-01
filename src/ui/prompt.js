@@ -17,7 +17,7 @@ function render() {
   const wrap = $('#wrap'), item = data.items[0];
   $('#q').textContent = data.items.length > 1 ? `1 of ${data.items.length}` : '';
   if (!item) return done();
-  const host = hostOf(item.origin), d = describe(item), ev = item.event, p = item.identity;
+  const host = item.app ? `${item.app.name || 'App'} \u00b7 app` : hostOf(item.origin), d = describe(item), ev = item.event, p = item.identity;
   const needUnlock = item.needsSecret && data.locked;
   const full = ev ? JSON.stringify({ kind: ev.kind, content: ev.content, tags: ev.tags, created_at: ev.created_at }, null, 2) : '';
   const tags = ev?.tags?.length || 0;
@@ -43,7 +43,7 @@ function render() {
   const foot = $('#foot');
   foot.innerHTML = needUnlock ? '' : `<div class="actions"><button class="btn" data-d="reject">Decline</button><button class="btn primary" data-d="once">Allow once</button>
       <button class="btn wide hold" data-d="always"><span class="fill"></span><span>${icon('shield')}Hold to always allow</span></button></div>
-    <div class="foot-row"><button class="never" data-d="never">Always block on ${esc(host)}</button><span class="kbd">Esc to decline</span></div>`;
+    <div class="foot-row"><button class="never" data-d="never">Always block on ${esc(item.app?.name || host)}</button><span class="kbd">Esc to decline</span></div>`;
   bindPeeks(wrap);
   $$('[data-d]', app).forEach((b) => {
     if (b.dataset.d === 'always') holdSetup(b, () => decide(item, 'always'), 1000);
@@ -76,8 +76,8 @@ async function decide(item, decision) {
   try {
     await send('promptDecide', { id: item.id, decision });
     handled++;
-    if (decision === 'always') toast(`Always allowed on ${hostOf(item.origin)}`);
-    if (decision === 'never') toast(`Blocked on ${hostOf(item.origin)}`);
+    if (decision === 'always') toast(`Always allowed on ${item.app?.name || hostOf(item.origin)}`);
+    if (decision === 'never') toast(`Blocked on ${item.app?.name || hostOf(item.origin)}`);
     $('.req')?.classList.add('decided');
     await new Promise((r) => setTimeout(r, 320));
     await load();
