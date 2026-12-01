@@ -60,3 +60,7 @@ node test/run.mjs              # full browser run (needs Playwright and ws insta
 Design notes live in [`docs/`](docs/), and version history in [CHANGELOG.md](CHANGELOG.md).
 
 Source lives in `src/`: `background.js` (vault, permissions, alerts), `content.js` and `inpage.js` (the `window.nostr` bridge), `ui/` (popup and approval window) and `lib/` (crypto and Nostr).
+
+## Licence
+
+GPL-3.0, the same as the Plebeian app. See [LICENSE](LICENSE). The bundled Plus Jakarta Sans font is under the SIL Open Font License ([src/fonts/OFL.txt](src/fonts/OFL.txt)).
