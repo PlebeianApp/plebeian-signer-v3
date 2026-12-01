@@ -6,7 +6,7 @@ Written from scratch: no code from the existing Plebeian Signer or any other ope
 
 ## Install on Brave (or Chrome / Edge)
 
-1. Download `plebeian-signer-1.3.1-chrome-brave.zip` from [Releases](https://github.com/ChiefmonkeyArt/plebeian-signer-v3/releases) (or build it, see Develop) and unzip it into a folder you'll keep (for example `~/Extensions/plebeian-signer`). If you delete that folder, Brave removes the extension.
+1. Download `plebeian-signer-1.3.1-chrome-brave.zip` from [Releases](https://github.com/PlebeianApp/plebeian-signer-v3/releases) (or build it, see Develop) and unzip it into a folder you'll keep (for example `~/Extensions/plebeian-signer`). If you delete that folder, Brave removes the extension.
 2. Open `brave://extensions` (Chrome: `chrome://extensions`).
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and pick the unzipped folder (the one with `manifest.json` in it).
