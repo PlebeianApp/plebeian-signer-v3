@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.3 (2026-12-02)
+- Firefox add-on review warnings: 28 down to 0 (`addons-linter`).
+- All popup and prompt markup now goes through one helper (`setHTML` / `addHTML` in `src/ui/common.js`) instead of `innerHTML` and `insertAdjacentHTML`. Values were already escaped with `esc()`; the helper also parses the markup in an inert document and drops scripts, frames, `on…` handlers and `javascript:` links, so a missed escape cannot run code.
+- Firefox for Android: minimum version set to 142, the first that supports the manifest's data-collection setting. Desktop Firefox stays at 140.
+
 ## 1.5.2 (2026-12-02)
 - Toolbar, tab and extension icons are the pink P on a transparent background, filling the whole icon, so it is as large as other extensions' icons on dark and light toolbars. The store icon keeps its dark tile.
 - Welcome badge: the logo sits in a round disc centred in the ring, and the P bounces inside it like a ball, squashing as it lands, instead of a rounded square drifting across the circle.
