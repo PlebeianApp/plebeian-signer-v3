@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 (2026-12-02)
+- Larger toolbar and extension icons: the rounded tile fills the whole icon and the pink P is about twice as big, so it matches other extensions in the toolbar.
+- Store icon (128 × 128) added to `docs/store/images/store-icon-128.png`.
+
 ## 1.5.0 (2026-12-01)
 - Identity cards show the identity's Nostr profile banner as their background, with a soft indigo-to-magenta rise from the bottom. Name, Active and key are outlined so they read on any banner. Cards without a banner keep their colour gradient.
 - Cleaner card layout: avatar, name and Active along the top, key at the bottom left, all 16 px from the edges. The created/imported date is no longer shown on the card.

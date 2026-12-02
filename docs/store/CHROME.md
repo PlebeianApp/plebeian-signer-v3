@@ -19,7 +19,7 @@ Tick nothing under "collects". Certify:
 - Does not use or transfer data to determine creditworthiness.
 
 ## Images
-- Icon: `src/icons/icon-128.png` (128×128).
+- Store icon: `docs/store/images/store-icon-128.png` (128×128). Upload it under Store listing → Graphic assets; it is not taken from the zip.
 - Screenshots (1280×800): `images/1-keys.png` … `images/5-settings.png`.
 - Small promo tile (440×280): `images/promo-small-440x280.png`.
 - Marquee (1400×560, optional): `images/promo-marquee-1400x560.png`.
