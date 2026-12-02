@@ -218,8 +218,8 @@ function tabKeys(fresh) {
   const html = `
     <div class="deck${list.length > 1 ? '' : ' solo'}" id="deck"><div class="track" id="track">${list.map((x, i) => `<div class="slot" data-i="${i}"><div class="idcard${x.banner ? ' has-bnr' : ''}" style="${cardVars(hueOf(x))}" data-i="${i}">
       ${x.banner ? `<img class="bnr" src="${esc(x.banner)}" alt="" referrerpolicy="no-referrer" decoding="async" draggable="false">` : ''}<span class="mesh"></span><span class="rings"></span><span class="shine"></span>
-      <div class="top">${orb(x, 44)}<div class="who grow"><div class="nm">${esc(x.name)}</div><div class="when">${x.imported ? 'Imported' : 'Created'} ${new Date(x.createdAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</div></div><span class="tag">${x.id === act.id ? '<i></i>Active' : 'Tap to use'}</span></div>
-      <div><button class="pk" data-copy="${esc(x.pubkey)}">${esc(shortNpub(x.pubkey))}${icon('copy')}</button></div></div></div>`).join('')}</div></div>
+      <div class="top">${orb(x, 44)}<div class="who"><div class="nm">${esc(x.name)}</div></div><span class="tag">${x.id === act.id ? '<i></i>Active' : 'Tap to use'}</span></div>
+      <div class="foot"><button class="pk" data-copy="${esc(x.pubkey)}">${esc(shortNpub(x.pubkey))}${icon('copy')}</button></div></div></div>`).join('')}</div></div>
     <div class="dots" id="dots">${list.length > 1 ? list.map((_, i) => `<i class="${i === ai ? 'on' : ''}"></i>`).join('') : ''}</div>
     <div class="tiles">
       <div class="tile glass"><b data-count="${list.length}">0</b><span>${list.length === 1 ? 'Identity' : 'Identities'}</span></div>

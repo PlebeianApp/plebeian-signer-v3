@@ -33,6 +33,8 @@ const peek = await pop.locator('.slot:not(.on)').first().boundingBox();
 await pop.mouse.click(Math.min(peek.x + 20, 370), peek.y + peek.height / 2); await wait(3500);
 await pop.screenshot({ path: `${OUT}/2-after-click.png` });
 console.log('active after click', (await ui('state')).result.activeId !== a.id);
+await pop.locator('#dots i').nth(2).click(); await wait(3500);
+await pop.screenshot({ path: `${OUT}/4-no-banner.png` });
 await pop.evaluate(() => document.querySelector('.app').dataset.theme = 'daylight'); await wait(600);
 await pop.screenshot({ path: `${OUT}/3-daylight.png` });
 // Upgrade case: identities saved by 1.4.0 have no banner field and the vault stays unlocked.
