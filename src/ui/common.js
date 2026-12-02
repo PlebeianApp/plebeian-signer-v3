@@ -11,6 +11,34 @@ export async function send(action, payload = {}) {
 }
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/**
+ * The one place UI markup reaches the DOM. Callers still escape every dynamic value with
+ * esc(); this parses the markup in an inert document and drops anything executable
+ * (script-like elements, on* handlers, javascript: / data: links except data:image)
+ * before swapping it in, so a missed esc() cannot run code in the extension.
+ */
+const DROP = 'script,iframe,object,embed,frame,frameset,base,meta,link';
+export const setHTML = (el, html) => {
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  for (const bad of doc.body.querySelectorAll(DROP)) bad.remove();
+  for (const node of doc.body.querySelectorAll('*')) {
+    for (const { name, value } of [...node.attributes]) {
+      const n = name.toLowerCase();
+      const v = value.replace(/[\s\u0000-\u001f]/g, '').toLowerCase();
+      if (n.startsWith('on')) node.removeAttribute(name);
+      else if (['href', 'src', 'xlink:href', 'action', 'formaction'].includes(n) && (v.startsWith('javascript:') || v.startsWith('vbscript:') || (v.startsWith('data:') && !v.startsWith('data:image/') ))) node.removeAttribute(name);
+    }
+  }
+  el.replaceChildren(...doc.body.childNodes);
+  return el;
+};
+/** setHTML's cleaning, added at the start or end of el instead of replacing its children. */
+export const addHTML = (el, where, html) => {
+  const box = setHTML(document.createElement('div'), html);
+  if (where === 'afterbegin') el.prepend(...box.childNodes);
+  else el.append(...box.childNodes);
+  return el;
+};
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 export const npub = (hex) => npubEncode(hex);
@@ -98,8 +126,8 @@ export function applyTheme(app, pref) {
 
 // ---------- ambient layers, toast, motes, ripple ----------
 export function ambient(app) {
-  app.insertAdjacentHTML('afterbegin', '<div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>');
-  app.insertAdjacentHTML('beforeend', '<div class="toast" id="toast" role="status"></div><div class="motes" id="motes"></div>'
+  addHTML(app, 'afterbegin', '<div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>');
+  addHTML(app, 'beforeend', '<div class="toast" id="toast" role="status"></div><div class="motes" id="motes"></div>'
     + '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'
     + '<linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#ff6fc8"/><stop offset="1" stop-color="#b065ff"/></linearGradient>'
     + '<linearGradient id="sa" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff6fc8" stop-opacity=".28"/><stop offset="1" stop-color="#ff6fc8" stop-opacity="0"/></linearGradient>'
@@ -148,7 +176,7 @@ export function bindPeeks(root = document) {
   $$('.peek', root).forEach((b) => (b.onclick = () => {
     const i = b.parentElement.querySelector('input');
     const show = i.type === 'password'; i.type = show ? 'text' : 'password';
-    b.innerHTML = icon(show ? 'eyeOff' : 'eye'); b.setAttribute('aria-label', show ? 'Hide' : 'Show');
+    setHTML(b, icon(show ? 'eyeOff' : 'eye')); b.setAttribute('aria-label', show ? 'Hide' : 'Show');
   }));
 }
 export const pwField = (id, ph, ac = 'current-password', extra = '') => `<div class="pw"><input class="input" id="${id}" type="password" placeholder="${esc(ph)}" autocomplete="${ac}" ${extra}><button type="button" class="peek" aria-label="Show">${icon('eye')}</button></div>`;

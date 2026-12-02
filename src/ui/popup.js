@@ -1,7 +1,7 @@
 // Plebeian Signer popup: onboarding, unlock, Keys, Alerts, Sites and Settings in the Aurora glass design.
 import {
   ext, send, esc, $, $$, npub, shortNpub, toast, shake, timeAgo, copy, permLabel, icon, hueOf, orbVars, cardVars, orb,
-  favicon, applyTheme, ambient, motes, countUp, bindPeeks, pwField, segSetup, fmt, reduceMotion, STRENGTH,
+  favicon, applyTheme, ambient, motes, countUp, bindPeeks, pwField, segSetup, fmt, reduceMotion, STRENGTH, setHTML, addHTML,
 } from './common.js';
 import { passphraseStrength } from '../lib/vault.js';
 
@@ -9,7 +9,7 @@ const TAB_MODE = new URLSearchParams(location.search).has('tab');
 if (TAB_MODE) document.body.className = 'tab';
 const app = $('#app');
 applyTheme(app);
-app.innerHTML = '<div class="banner" id="banner" role="status"></div><div id="top"></div><div class="stage" id="stage"></div><div id="tabs"></div><div id="layer"></div>';
+setHTML(app, '<div class="banner" id="banner" role="status"></div><div id="top"></div><div class="stage" id="stage"></div><div id="tabs"></div><div id="layer"></div>');
 ambient(app);
 
 const S = { st: null, feed: [], perms: {}, apps: [], tab: 'keys', filter: 'all', screen: null };
@@ -23,7 +23,7 @@ let current = null;
 function mount(html, full = false) {
   const stage = $('#stage'), old = current, el = document.createElement('div');
   el.className = `screen enter${full ? ' full' : ''}`;
-  el.innerHTML = html;
+  setHTML(el, html);
   stage.appendChild(el); current = el;
   if (old) { old.classList.add('leave'); setTimeout(() => old.remove(), 330); }
   bindPeeks(el);
@@ -33,25 +33,25 @@ function mount(html, full = false) {
 function remount(html) {
   if (!current) return mount(html);
   current.classList.remove('enter');
-  const top = current.scrollTop; current.innerHTML = html; current.scrollTop = top; bindPeeks(current); return current;
+  const top = current.scrollTop; setHTML(current, html); current.scrollTop = top; bindPeeks(current); return current;
 }
 
 function topbar(on) {
   const t = $('#top');
-  if (!on) { t.innerHTML = ''; return; }
+  if (!on) { setHTML(t, ''); return; }
   const p = active();
-  t.innerHTML = `<div class="bar">
+  setHTML(t, `<div class="bar">
     <span class="mark glass strong"><img src="${LOGO}" alt=""></span>
     <div class="title"><b>Plebeian Signer</b><span class="status"><i></i>Unlocked \u00b7 ${esc(p?.name || '')}</span></div>
-    <button class="round" id="lockBtn" aria-label="Lock now" title="Lock now">${icon('lock')}</button></div>`;
+    <button class="round" id="lockBtn" aria-label="Lock now" title="Lock now">${icon('lock')}</button></div>`);
   $('#lockBtn').onclick = async () => { await send('lock'); await refresh(); };
 }
 function tabbar(on) {
   const t = $('#tabs');
-  if (!on) { t.innerHTML = ''; return; }
+  if (!on) { setHTML(t, ''); return; }
   const n = unread();
   const tabs = [['keys', 'key', 'Keys'], ['alerts', 'bell', 'Alerts'], ['sites', 'globe', 'Sites'], ['settings', 'gear', 'Settings']];
-  t.innerHTML = `<nav class="tabbar glass strong" aria-label="Sections"><span class="glide"></span>${tabs.map(([k, i, l]) => `<button data-t="${k}" aria-label="${l}">${icon(i)}${l}${k === 'alerts' && n ? `<span class="pip">${n > 99 ? '99+' : n}</span>` : ''}</button>`).join('')}</nav>`;
+  setHTML(t, `<nav class="tabbar glass strong" aria-label="Sections"><span class="glide"></span>${tabs.map(([k, i, l]) => `<button data-t="${k}" aria-label="${l}">${icon(i)}${l}${k === 'alerts' && n ? `<span class="pip">${n > 99 ? '99+' : n}</span>` : ''}</button>`).join('')}</nav>`);
   $$('[data-t]', t).forEach((b) => (b.onclick = async () => { if (S.tab === b.dataset.t) return; S.tab = b.dataset.t; glide(); try { [S.feed, S.perms, S.apps] = await Promise.all([send('feed'), send('perms'), send('apps')]); } catch {} if (S.tab === b.dataset.t) renderTab(); }));
   glide();
 }
@@ -126,7 +126,7 @@ function passphraseScreen() {
     if (a.length < 8) { err.textContent = 'A little longer, at least 8 characters.'; return shake(p1); }
     if (a !== b) { err.textContent = 'Those two don\u2019t match yet.'; return shake($('#p2', el)); }
     if (!$('#ack', el).checked) { err.textContent = 'Please tick the box to confirm.'; return shake($('.ack', el)); }
-    const btn = $('#mk', el); btn.disabled = true; btn.innerHTML = `${icon('refresh', 'spin')}Sealing your vault\u2026`;
+    const btn = $('#mk', el); btn.disabled = true; setHTML(btn, `${icon('refresh', 'spin')}Sealing your vault\u2026`);
     try { await send('setup', { passphrase: a }); S.st = await send('state'); firstIdentity(); }
     catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = 'Continue'; }
   };
@@ -161,12 +161,12 @@ function firstIdentity() {
   $('#nm', el).addEventListener('input', upd);
   $('#idf', el).onsubmit = async (e) => {
     e.preventDefault();
-    const btn = $('#mkid', el); btn.disabled = true; btn.innerHTML = `${icon('refresh', 'spin')}${state.mode === 'import' ? 'Importing and looking up profile\u2026' : 'Creating\u2026'}`;
+    const btn = $('#mkid', el); btn.disabled = true; setHTML(btn, `${icon('refresh', 'spin')}${state.mode === 'import' ? 'Importing and looking up profile\u2026' : 'Creating\u2026'}`);
     try {
       await send('addIdentity', { name: $('#nm', el).value, nsec: state.mode === 'import' ? $('#ns', el).value : undefined });
       motes(); toast('Vault created'); S.tab = 'keys';
       setTimeout(refresh, 450);
-    } catch (x) { $('#ferr', el).textContent = x.message; shake($('#ns', el)); btn.disabled = false; btn.innerHTML = `${icon('sparkle')}Create identity`; }
+    } catch (x) { $('#ferr', el).textContent = x.message; shake($('#ns', el)); btn.disabled = false; setHTML(btn, `${icon('sparkle')}Create identity`); }
   };
 }
 
@@ -183,9 +183,9 @@ function unlockScreen() {
     e.preventDefault();
     const v = $('#pp', el).value;
     if (!v) { $('#err', el).textContent = 'Enter your passphrase.'; return shake($('#pp', el)); }
-    const b = $('#ub', el); b.disabled = true; b.innerHTML = `${icon('refresh', 'spin')}Unlocking\u2026`;
+    const b = $('#ub', el); b.disabled = true; setHTML(b, `${icon('refresh', 'spin')}Unlocking\u2026`);
     try { await send('unlock', { passphrase: v }); el.classList.add('unlocking'); setTimeout(refresh, 500); }
-    catch { $('#err', el).textContent = 'That passphrase didn\u2019t open the vault.'; shake($('#pp', el)); b.disabled = false; b.innerHTML = `${icon('unlock')}Unlock`; $('#pp', el).select(); }
+    catch { $('#err', el).textContent = 'That passphrase didn\u2019t open the vault.'; shake($('#pp', el)); b.disabled = false; setHTML(b, `${icon('unlock')}Unlock`); $('#pp', el).select(); }
   };
 }
 
@@ -349,7 +349,7 @@ function tabAlerts(fresh) {
   segSetup($('#aseg', el), (m) => {
     S.filter = m; const list = $('#alist', el), n = ++swap;
     list.classList.add('swap');
-    setTimeout(() => { if (n !== swap) return; list.innerHTML = listHtml(m); bindList(); requestAnimationFrame(() => list.classList.remove('swap')); }, 160);
+    setTimeout(() => { if (n !== swap) return; setHTML(list, listHtml(m)); bindList(); requestAnimationFrame(() => list.classList.remove('swap')); }, 160);
   });
   $('#rf', el).onclick = async () => {
     const b = $('#rf', el); b.firstElementChild.classList.add('spin');
@@ -484,21 +484,21 @@ function connectSheet() {
   setTimeout(() => $('#cu', body)?.focus(), 250);
   $('#cf', body).onsubmit = async (e) => {
     e.preventDefault();
-    const b = $('#cgo', body); b.disabled = true; b.innerHTML = `${icon('refresh', 'spin')}Connecting\u2026`; $('#cerr', body).textContent = '';
+    const b = $('#cgo', body); b.disabled = true; setHTML(b, `${icon('refresh', 'spin')}Connecting\u2026`); $('#cerr', body).textContent = '';
     try {
       const a = await send('connectApp', { uri: $('#cu', body).value, identityId: ident() });
       [S.apps, S.perms] = await Promise.all([send('apps'), send('perms')]);
       closeSheet(); motes(10); toast(`${a.name} connected`); if (S.tab === 'sites') setTimeout(() => tabSites(false), 200);
-    } catch (x) { $('#cerr', body).textContent = x.message; shake($('#cu', body)); b.disabled = false; b.innerHTML = `${icon('link')}Connect`; }
+    } catch (x) { $('#cerr', body).textContent = x.message; shake($('#cu', body)); b.disabled = false; setHTML(b, `${icon('link')}Connect`); }
   };
   $('#bgo', body).onclick = async () => {
     const box = $('#bk', body);
     try {
       const r = await send('bunkerApp', { identityId: ident() });
       $('#cf', body).style.display = 'none'; $('.or', body).style.display = 'none';
-      box.innerHTML = `<label class="field"><span>Copy this into the app</span><textarea class="input mono linkbox" id="bl" rows="4" readonly spellcheck="false">${esc(r.link)}</textarea></label>
+      setHTML(box, `<label class="field"><span>Copy this into the app</span><textarea class="input mono linkbox" id="bl" rows="4" readonly spellcheck="false">${esc(r.link)}</textarea></label>
         <button class="btn block" id="bcopy">${icon('copy')}Copy bunker link</button>
-        <p class="small muted wait" id="bwait">${icon('refresh', 'spin')}Waiting for the app \u00b7 works once, for 10 minutes</p>`;
+        <p class="small muted wait" id="bwait">${icon('refresh', 'spin')}Waiting for the app \u00b7 works once, for 10 minutes</p>`);
       $('#bcopy', box).onclick = () => copy(r.link, 'Bunker link copied');
       const gen = sheetGen, t0 = Date.now();
       const tick = async () => {
@@ -520,7 +520,7 @@ function connectSheet() {
 let sheetGen = 0;
 function openSheet(html) {
   const layer = $('#layer'); sheetGen++;
-  layer.innerHTML = `<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div class="sheet-body">${html}</div></div>`;
+  setHTML(layer, `<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div class="sheet-body">${html}</div></div>`);
   const sheet = $('.sheet', layer), scrim = $('.scrim', layer);
   requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.add('open')));
   scrim.addEventListener('click', closeSheet);
@@ -536,7 +536,7 @@ function closeSheet() {
   const layer = $('#layer'), sheet = $('.sheet', layer), scrim = $('.scrim', layer);
   if (!sheet) return;
   sheet.classList.remove('open'); sheet.style.transform = ''; scrim.classList.add('out');
-  const gen = sheetGen; setTimeout(() => { if (gen === sheetGen) layer.innerHTML = ''; }, 650);
+  const gen = sheetGen; setTimeout(() => { if (gen === sheetGen) setHTML(layer, ''); }, 650);
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#layer .sheet')) closeSheet(); });
 
@@ -551,11 +551,11 @@ function addSheet() {
   $('#anm', body).placeholder = `Pleb ${S.st.profiles.length + 1}`;
   $('#af', body).onsubmit = async (e) => {
     e.preventDefault();
-    const btn = $('#addGo', body); btn.disabled = true; btn.innerHTML = `${icon('refresh', 'spin')}${state.mode === 'import' ? 'Importing\u2026' : 'Creating\u2026'}`;
+    const btn = $('#addGo', body); btn.disabled = true; setHTML(btn, `${icon('refresh', 'spin')}${state.mode === 'import' ? 'Importing\u2026' : 'Creating\u2026'}`);
     try {
       const p = await send('addIdentity', { name: $('#anm', body).value, hue: state.hue, nsec: state.mode === 'import' ? $('#ans', body).value : undefined });
       S.st = await send('state'); closeSheet(); motes(); topbar(true); setTimeout(() => tabKeys(false), 200); toast(`${p.name} is ready`);
-    } catch (x) { $('#aerr', body).textContent = x.message; shake($('#ans', body)); btn.disabled = false; btn.innerHTML = `${icon('sparkle')}Create identity`; }
+    } catch (x) { $('#aerr', body).textContent = x.message; shake($('#ans', body)); btn.disabled = false; setHTML(btn, `${icon('sparkle')}Create identity`); }
   };
 }
 
@@ -580,7 +580,7 @@ function manageSheet(id) {
         <button class="li plain" id="mdel"><div class="grow"><div class="t" style="color:var(--danger)">Remove identity</div><div class="s">Back up the secret key first</div></div>${icon('trash', 'chev')}</button>
       </div>
     </div>`);
-  const busy = (on) => { const o = $('#mav .orb', body); if (!o) return; $('.busy', o)?.remove(); if (on) o.insertAdjacentHTML('beforeend', `<span class="busy">${icon('refresh', 'spin')}</span>`); };
+  const busy = (on) => { const o = $('#mav .orb', body); if (!o) return; $('.busy', o)?.remove(); if (on) addHTML(o, 'beforeend', `<span class="busy">${icon('refresh', 'spin')}</span>`); };
   const after = async (res, msg) => {
     S.st = await send('state');
     closeSheet(); topbar(true); setTimeout(() => { if (S.tab === 'keys') tabKeys(false); }, 200);
@@ -614,7 +614,7 @@ function manageSheet(id) {
     try {
       await send('syncPictures', { ids: [id], force: true });
       S.st = await send('state'); const np = S.st.profiles.find((x) => x.id === id); busy(false);
-      if (np?.picture) { $('#mav', body).innerHTML = orb(np, 72); topbar(true); toast('Picture picked up from the Nostr profile'); }
+      if (np?.picture) { setHTML($('#mav', body), orb(np, 72)); topbar(true); toast('Picture picked up from the Nostr profile'); }
       else toast('No profile picture found on the relays');
     } catch (x) { fail(x); }
   };
@@ -624,9 +624,9 @@ function manageSheet(id) {
   };
   $('#mcopy', body).onclick = () => copy(npub(p.pubkey), 'Public key copied');
   const gate = (title, sub, cta, danger, onOk) => {
-    $('#mbody', body).innerHTML = `<div class="sub" style="margin-top:6px">${sub}</div>
+    setHTML($('#mbody', body), `<div class="sub" style="margin-top:6px">${sub}</div>
       <form id="pg">${pwField('gp', 'Passphrase')}<div class="err" id="gerr"></div>
-      <button class="btn ${danger ? 'danger' : 'primary'} block" type="submit" style="margin-top:12px">${cta}</button></form>`;
+      <button class="btn ${danger ? 'danger' : 'primary'} block" type="submit" style="margin-top:12px">${cta}</button></form>`);
     $('.h2', body).textContent = title; bindPeeks(body);
     setTimeout(() => $('#gp', body)?.focus(), 200);
     $('#pg', body).onsubmit = async (e) => {
@@ -636,9 +636,9 @@ function manageSheet(id) {
   };
   $('#show', body).onclick = () => gate('Show secret key', 'Enter your passphrase to reveal the nsec for this identity.', `${icon('eye')}Reveal`, false, async (pw) => {
     const nsec = await send('revealSecret', { id, passphrase: pw });
-    $('#mbody', body).innerHTML = `<div class="secret glass strong" id="sec" title="Tap to blur"><span>${esc(nsec)}</span></div>
+    setHTML($('#mbody', body), `<div class="secret glass strong" id="sec" title="Tap to blur"><span>${esc(nsec)}</span></div>
       <div class="note" style="margin-top:10px">${icon('shield')}<span>Anyone with this key controls this identity. Store it somewhere offline.</span></div>
-      <button class="btn primary block" id="cpsec" style="margin-top:12px">${icon('copy')}Copy secret key</button>`;
+      <button class="btn primary block" id="cpsec" style="margin-top:12px">${icon('copy')}Copy secret key</button>`);
     const sec = $('#sec', body); requestAnimationFrame(() => sec.classList.add('show'));
     sec.onclick = () => sec.classList.toggle('show');
     $('#cpsec', body).onclick = () => copy(nsec, 'Secret key copied. Clear your clipboard after use.');
@@ -682,7 +682,7 @@ async function squareJpeg(file) {
 let bannerT;
 function banner(item) {
   const b = $('#banner');
-  b.innerHTML = `<span class="bm glass strong"><img src="${LOGO}" alt=""></span><div class="grow" style="min-width:0"><div class="row"><b class="grow">${esc(item.title)}</b><span class="small muted">now</span></div><p>${esc(item.body)}</p>${item.amount && item.category === 'sale' ? `<span class="sats bs">+${fmt(item.amount)} sats</span>` : ''}</div>`;
+  setHTML(b, `<span class="bm glass strong"><img src="${LOGO}" alt=""></span><div class="grow" style="min-width:0"><div class="row"><b class="grow">${esc(item.title)}</b><span class="small muted">now</span></div><p>${esc(item.body)}</p>${item.amount && item.category === 'sale' ? `<span class="sats bs">+${fmt(item.amount)} sats</span>` : ''}</div>`);
   b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
   b.onclick = () => { b.classList.remove('show'); S.tab = 'alerts'; S.filter = 'all'; glide(); renderTab(true); };
   clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('show'), 6000);

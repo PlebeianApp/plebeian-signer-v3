@@ -17,7 +17,7 @@ if target == 'chrome':
     m['minimum_chrome_version'] = '116'
 else:
     m['background'] = {'scripts': ['background.js'], 'type': 'module'}
-    m['browser_specific_settings'] = {'gecko': {'id': 'plebeian-signer@plebeian.market', 'strict_min_version': '140.0', 'data_collection_permissions': {'required': ['none']}}}
+    m['browser_specific_settings'] = {'gecko': {'id': 'plebeian-signer@plebeian.market', 'strict_min_version': '140.0', 'data_collection_permissions': {'required': ['none']}}, 'gecko_android': {'strict_min_version': '142.0'}}
 json.dump(m, open(f'{out}/manifest.json', 'w'), indent=2)
 PY
 done
