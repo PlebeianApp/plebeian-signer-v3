@@ -2,7 +2,7 @@
 
 ## 1.5.2 (2026-12-02)
 - Toolbar, tab and extension icons are the pink P on a transparent background, filling the whole icon, so it is as large as other extensions' icons on dark and light toolbars. The store icon keeps its dark tile.
-- Welcome badge: the logo sits in a round disc centred in the ring, and only the P floats gently inside it, instead of a rounded square drifting across the circle.
+- Welcome badge: the logo sits in a round disc centred in the ring, and the P bounces inside it like a ball, squashing as it lands, instead of a rounded square drifting across the circle.
 
 ## 1.5.1 (2026-12-02)
 - Larger toolbar and extension icons: the rounded tile fills the whole icon and the pink P is about twice as big, so it matches other extensions in the toolbar.
