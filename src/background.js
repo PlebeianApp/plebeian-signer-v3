@@ -248,19 +248,25 @@ async function readProfile(pubkey) {
   return { found: true, meta, createdAt: ev.created_at };
 }
 
-// Picks up existing profile pictures for identities that do not have one yet.
+// Picks up existing profile pictures for identities that do not have one yet,
+// and keeps every identity's profile banner (shown behind its card) current.
 async function syncPictures({ ids, force = false } = {}) {
   const list = await profiles();
   let changed = 0;
-  await Promise.all(list.filter((p) => (!ids || ids.includes(p.id)) && (force || !p.picture)).map(async (p) => {
-    const { meta } = await readProfile(p.pubkey);
-    const pic = safeUrl(meta.picture || meta.image);
-    if (pic && pic !== p.picture) { p.picture = pic; changed++; }
+  await Promise.all(list.filter((p) => !ids || ids.includes(p.id)).map(async (p) => {
+    const { found, meta } = await readProfile(p.pubkey);
+    if (!found) { if (!('banner' in p)) p.banner = null; return; }
+    if (force || !p.picture) {
+      const pic = safeUrl(meta.picture || meta.image);
+      if (pic && pic !== p.picture) { p.picture = pic; changed++; }
+    }
+    const bn = safeUrl(meta.banner) || null;
+    if (bn !== (p.banner || null)) { p.banner = bn; changed++; }
     const dn = String(meta.display_name || meta.displayName || meta.name || '').trim();
     if (dn) p.nostrName = dn.slice(0, 60);
   }));
   const fresh = await profiles();
-  for (const f of fresh) { const u = list.find((x) => x.id === f.id); if (u) { f.picture = u.picture; f.nostrName = u.nostrName; } }
+  for (const f of fresh) { const u = list.find((x) => x.id === f.id); if (u) { f.picture = u.picture; f.banner = u.banner; f.nostrName = u.nostrName; } }
   await setL({ profiles: fresh });
   return { changed };
 }
@@ -1048,6 +1054,15 @@ const UI = {
   async bunkerStatus({ id }) { const a = (await apps()).find((x) => x.id === id); return a ? { connected: !a.pending, name: a.name } : { gone: true }; },
   touch,
   syncPictures,
+  // Called when the popup opens: refreshes banners and pictures at most every 10 minutes,
+  // or straight away when an identity has never been checked for a banner.
+  async syncProfiles() {
+    const { profileSyncAt = 0 } = await getL('profileSyncAt');
+    const unchecked = (await profiles()).some((p) => !('banner' in p));
+    if (!unchecked && Date.now() - profileSyncAt < 600_000) return { changed: 0 };
+    await setL({ profileSyncAt: Date.now() });
+    return syncPictures();
+  },
   uploadPicture,
   setPicture,
 };

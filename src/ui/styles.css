@@ -546,9 +546,6 @@ body.prompt .app { display: flex; flex-direction: column; }
 .orb.s14 { width: 14px; height: 14px; }
 .orb.s14 b { display: none; }
 .li .select { flex: none; }
-.deck { clip-path: inset(-40px -8px -40px -8px); }
-.slot { padding: 0 10px; }
-.slot:first-child { padding-left: 2px; } 
 .pwrap, .req { min-width: 0; max-width: 100%; }
 .req .actions > * { min-width: 0; }
 .req .content { min-width: 0; overflow: hidden; }
@@ -594,3 +591,35 @@ body.prompt .app { display: flex; flex-direction: column; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--glass-edge); }
 .wait { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0 0; }
 .wait .ico { width: 14px; height: 14px; }
+
+/* ---------- identity card deck (1.5.0): banner background, neighbours peek in ---------- */
+.deck { margin: -8px -16px -14px; padding: 14px 0 18px; overflow: hidden; outline: none; }
+.deck:focus-visible .slot.on .idcard { box-shadow: var(--shadow-lg), 0 0 0 2px var(--pink, #ff4fb8); }
+.slot { flex: 0 0 78%; padding: 0 4px; transition: transform .7s var(--glide), opacity .6s var(--ease), filter .6s var(--ease); }
+.deck.solo .slot { flex-basis: 100%; padding: 0 16px; }
+.slot:not(.on) { transform: scale(.94); opacity: .55; filter: saturate(.7); cursor: pointer; }
+.slot:not(.on):hover { opacity: .8; }
+.slot:not(.on) .idcard { pointer-events: none; }
+/* Card layout: one 16px inset; avatar, name and Active share the top row, the key sits bottom-left. */
+.idcard { height: 128px; padding: 0; display: block; --in: 16px; --row: 36px; }
+.idcard > .top, .idcard > .foot { position: static; }
+.idcard .top .orb { position: absolute; left: var(--in); top: var(--in); width: 40px; height: 40px; z-index: 2; }
+.idcard .who { position: absolute; left: calc(var(--in) + 52px); right: 98px; top: var(--row); transform: translateY(-50%); min-width: 0; z-index: 2; }
+.idcard .nm { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.idcard .tag { position: absolute; right: var(--in); top: var(--row); transform: translateY(-50%); z-index: 2; }
+.idcard .pk { position: absolute; left: var(--in); bottom: var(--in); height: 28px; font-size: 11.5px; z-index: 2; }
+/* Banner cards: the identity's profile banner, a soft indigo-to-magenta rise from the bottom, outlined text. */
+.idcard .bnr { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none; user-select: none; }
+.app .idcard.has-bnr { color: #fff; border-color: rgba(255, 255, 255, .2); background: #1a1424; }
+.app .idcard.has-bnr::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(0deg, rgba(22, 12, 52, .64) 0%, rgba(70, 28, 110, .56) 22%, rgba(190, 50, 150, .385) 42%, rgba(190, 50, 150, 0) 62%); }
+.app .idcard.has-bnr .mesh, .app .idcard.has-bnr .rings, .app .idcard.has-bnr .shine { display: none; }
+.app .idcard.has-bnr .top .orb { box-shadow: 0 0 0 3px rgba(255, 255, 255, .35); }
+.app .idcard.has-bnr .nm { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 14px rgba(0, 0, 0, .75); }
+.app .idcard.has-bnr .tag, .app .idcard.has-bnr .pk { background: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; padding: 0; height: auto; color: #fff; font-weight: 800;
+  text-shadow: -1px -1px 0 #120a20, 1px -1px 0 #120a20, -1px 1px 0 #120a20, 1px 1px 0 #120a20, 0 0 3px rgba(18, 10, 32, .8); }
+.app .idcard.has-bnr .pk .ico { filter: drop-shadow(0 0 1px #120a20) drop-shadow(0 0 1px #120a20); }
+.app .idcard.has-bnr .tag i { background: #6fe3b4; box-shadow: 0 0 0 1.5px #120a20; }
+.dots { margin-top: 8px; }
+.dots i { cursor: pointer; }
+.orb.s44 { width: 44px; height: 44px; } .orb.s44 b { font-size: 17px; }

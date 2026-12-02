@@ -71,6 +71,12 @@ async function refresh() {
   [S.feed, S.perms, S.nodes, S.apps] = await Promise.all([send('feed'), send('perms'), send('nodes'), send('apps').catch(() => [])]);
   send('touch').catch(() => {});
   main();
+  // Banners live in each identity's public profile; pull any changes and redraw the cards.
+  send('syncProfiles').then(async (r) => {
+    if (!r?.changed) return;
+    S.st = await send('state');
+    if (S.tab === 'keys' && !document.querySelector('.sheet.open')) { topbar(true); tabKeys(false); }
+  }).catch(() => {});
 }
 
 // ---------- onboarding ----------
@@ -210,11 +216,10 @@ function tabKeys(fresh) {
   const sites = Object.keys(S.perms).filter((o) => S.perms[o][act.id]).length;
   const { total } = salesStats();
   const html = `
-    <div class="deck" id="deck"><div class="track" id="track">${list.map((x, i) => `<div class="slot"><div class="idcard" style="${cardVars(hueOf(x))}" data-i="${i}">
-      <span class="mesh"></span><span class="rings"></span><span class="shine"></span>
-      <div class="top">${orb(x, 56)}<span class="tag">${x.id === act.id ? '<i></i>Active' : 'Swipe to use'}</span></div>
-      <div><div class="nm">${esc(x.name)}</div><div class="small" style="opacity:.7;margin:2px 0 10px">${x.imported ? 'Imported' : 'Created'} ${new Date(x.createdAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</div>
-      <button class="pk" data-copy="${esc(x.pubkey)}">${esc(shortNpub(x.pubkey))}${icon('copy')}</button></div></div></div>`).join('')}</div></div>
+    <div class="deck${list.length > 1 ? '' : ' solo'}" id="deck"><div class="track" id="track">${list.map((x, i) => `<div class="slot" data-i="${i}"><div class="idcard${x.banner ? ' has-bnr' : ''}" style="${cardVars(hueOf(x))}" data-i="${i}">
+      ${x.banner ? `<img class="bnr" src="${esc(x.banner)}" alt="" referrerpolicy="no-referrer" decoding="async" draggable="false">` : ''}<span class="mesh"></span><span class="rings"></span><span class="shine"></span>
+      <div class="top">${orb(x, 44)}<div class="who"><div class="nm">${esc(x.name)}</div></div><span class="tag">${x.id === act.id ? '<i></i>Active' : 'Tap to use'}</span></div>
+      <div class="foot"><button class="pk" data-copy="${esc(x.pubkey)}">${esc(shortNpub(x.pubkey))}${icon('copy')}</button></div></div></div>`).join('')}</div></div>
     <div class="dots" id="dots">${list.length > 1 ? list.map((_, i) => `<i class="${i === ai ? 'on' : ''}"></i>`).join('') : ''}</div>
     <div class="tiles">
       <div class="tile glass"><b data-count="${list.length}">0</b><span>${list.length === 1 ? 'Identity' : 'Identities'}</span></div>
@@ -246,31 +251,41 @@ function deckSetup(el, start) {
   const deck = $('#deck', el), track = $('#track', el), n = S.st.profiles.length;
   let idx = start;
   const w = () => deck.offsetWidth;
-  const go = (i) => { idx = Math.max(0, Math.min(n - 1, i)); track.style.transform = `translateX(${-idx * 100}%)`; $$('#dots i', el).forEach((d, j) => d.classList.toggle('on', j === idx)); };
+  // Each card is 78% of the deck, so the next and previous cards peek in at the sides.
+  const SLOT = n > 1 ? 78 : 100, OFF = (100 - SLOT) / 2;
+  const pos = (i, px = 0) => `translateX(calc(${OFF - i * SLOT}% + ${px}px))`;
+  const go = (i) => {
+    idx = Math.max(0, Math.min(n - 1, i)); track.style.transform = pos(idx);
+    $$('.slot', el).forEach((s, j) => s.classList.toggle('on', j === idx));
+    $$('#dots i', el).forEach((d, j) => d.classList.toggle('on', j === idx));
+  };
+  const pick = (i) => { const prev = idx; go(i); if (prev !== idx) { const id = S.st.profiles[idx].id; setTimeout(() => useIdentity(id), 650); } };
   track.style.transition = 'none'; go(idx); requestAnimationFrame(() => (track.style.transition = ''));
+  $$('#dots i', el).forEach((d, j) => (d.onclick = () => pick(j)));
+  deck.tabIndex = 0;
+  deck.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') pick(idx - 1); else if (e.key === 'ArrowRight') pick(idx + 1); });
   let sx = 0, sy = 0, dx = 0, drag = false, down = false, card = null;
   deck.addEventListener('pointermove', (e) => {
     if (down) {
       dx = e.clientX - sx;
       if (!drag && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - sy)) { drag = true; track.classList.add('dragging'); if (card) card.style.transform = ''; }
-      if (drag) { const edge = (idx === 0 && dx > 0) || (idx === n - 1 && dx < 0) ? 0.3 : 1; track.style.transform = `translateX(calc(${-idx * 100}% + ${dx * edge}px))`; return; }
+      if (drag) { const edge = (idx === 0 && dx > 0) || (idx === n - 1 && dx < 0) ? 0.3 : 1; track.style.transform = pos(idx, dx * edge); return; }
     }
     if (reduceMotion()) return;
-    const c = e.target.closest('.idcard'); if (!c || drag) return; card = c;
+    const c = e.target.closest('.slot.on .idcard'); if (!c || drag) return; card = c;
     const r = c.getBoundingClientRect(), px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
     c.style.transition = 'transform .25s var(--ease)';
-    c.style.transform = `rotateY(${(px - 0.5) * 12}deg) rotateX(${(0.5 - py) * 10}deg) translateZ(0)`;
+    c.style.transform = `rotateY(${(px - 0.5) * 10}deg) rotateX(${(0.5 - py) * 8}deg) translateZ(0)`;
     c.style.setProperty('--mx', `${px * 100}%`); c.style.setProperty('--my', `${py * 100}%`);
   });
-  deck.addEventListener('pointerleave', () => { if (card) { card.style.transition = ''; card.style.transform = ''; } });
+  const flat = () => { if (card) { card.style.transition = ''; card.style.transform = ''; } };
+  deck.addEventListener('pointerleave', flat);
   deck.addEventListener('pointerdown', (e) => { if (e.target.closest('.pk')) return; down = true; drag = false; sx = e.clientX; sy = e.clientY; dx = 0; });
-  const end = () => {
+  const end = (e) => {
     if (!down) return; down = false; track.classList.remove('dragging');
-    if (drag) {
-      const prev = idx; go(idx + (dx < -w() * 0.18 ? 1 : dx > w() * 0.18 ? -1 : 0));
-      if (prev !== idx) { const id = S.st.profiles[idx].id; setTimeout(() => useIdentity(id), 650); }
-    }
-    if (card) { card.style.transition = ''; card.style.transform = ''; }
+    if (drag) pick(idx + (dx < -w() * 0.15 ? 1 : dx > w() * 0.15 ? -1 : 0));
+    else if (e.type === 'pointerup') { const s = e.target.closest('.slot'); if (s && +s.dataset.i !== idx) pick(+s.dataset.i); }
+    flat();
   };
   deck.addEventListener('pointerup', end); deck.addEventListener('pointercancel', end);
 }
