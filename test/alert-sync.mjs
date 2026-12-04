@@ -1,12 +1,12 @@
 // Alert-sync check: do the signer's refund and outbid alerts match the Plebeian node's?
 //
-//   node test/alert-sync.mjs --node https://reckless.plebeian.app [--reckless /path/to/Reckless] [--limit 200]
+//   node test/alert-sync.mjs --node https://kobo.plebeian.app [--kobo /path/to/Kobo] [--limit 200]
 //
 // 1. Live: reads the node's public /api/config, pulls recent kind-1443 refund receipts from its relay,
 //    finds each refunded bid (kind 1441) and its bidder, then runs the signer's own classifier for that
 //    bidder. Every bid the node would show as "bid-refunded:<bid>" must appear in the signer as
 //    "refund:<bid>", and the other way round.
-// 2. Contract (optional, --reckless): reads the node's source and fails if the parts the signer relies
+// 2. Contract (optional, --kobo): reads the node's source and fails if the parts the signer relies
 //    on have changed (receipt kind 1443, schema arena.refund.v1, the `bid` tag, the feed id format).
 // Exit 0 = in step. Exit 1 = mismatch, with the bid ids printed.
 import fs from 'node:fs';
@@ -14,15 +14,15 @@ import { createRequire } from 'node:module';
 import { classifyAuction, bidContext, KIND_BID, KIND_REFUND } from '../src/lib/auctions.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const NODE = (arg('--node', 'https://reckless.plebeian.app')).replace(/\/$/, '');
-const RECKLESS = arg('--reckless', '');
+const NODE = (arg('--node', 'https://kobo.plebeian.app')).replace(/\/$/, '');
+const KOBO = arg('--kobo', '');
 const LIMIT = Number(arg('--limit', 200));
 let problems = 0;
 const fail = (m) => { problems++; console.log('MISMATCH', m); };
 
 // --- contract check against the node's source --------------------------------------------------------
-if (RECKLESS) {
-  const read = (p) => fs.readFileSync(`${RECKLESS}/${p}`, 'utf8');
+if (KOBO) {
+  const read = (p) => fs.readFileSync(`${KOBO}/${p}`, 'utf8');
   const checks = [
     ['sdk/commerce/auctions/constants.ts', /ARENA_AUCTION_REFUND_KIND = 1443\b/, 'refund receipt kind is 1443'],
     ['sdk/commerce/auctions/arena/arenaReceiptsRead.ts', /tagValue\(event\.tags, 'bid'\)/, 'receipt names its bid in a `bid` tag'],

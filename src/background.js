@@ -700,7 +700,7 @@ async function markRead(ids) {
   return true;
 }
 
-// ---------- read marks shared with the node (Reckless ADR-0073) ----------
+// ---------- read marks shared with the node (Kobo ADR-0073) ----------
 // Each unlocked key reads its encrypted kind-30078 blob, merges it into its local marks (max per stream),
 // marks matching alerts read, and publishes a merged blob only when this signer raised something.
 let syncing = null;

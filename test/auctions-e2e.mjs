@@ -11,7 +11,7 @@ const userRelay = startRelay(7777);       // the relay in Settings: no auction t
 const nodeRelay = startRelay(7779);       // the node's app relay: only reachable once paired
 const NODE = 'http://127.0.0.1:8089';
 http.createServer((q, r) => {
-  if (q.url === '/api/config') { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify({ schemaVersion: 'public-config-v1', displayName: 'Plebeian Reckless', siteUrl: NODE, appRelay: 'ws://127.0.0.1:7779', publicRelays: ['wss://bad relay', 'javascript:alert(1)'] })); }
+  if (q.url === '/api/config') { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify({ schemaVersion: 'public-config-v1', displayName: 'Plebeian Kobo', siteUrl: NODE, appRelay: 'ws://127.0.0.1:7779', publicRelays: ['wss://bad relay', 'javascript:alert(1)'] })); }
   r.setHeader('content-type', 'text/html'); r.end('<!doctype html><meta charset="utf-8"><title>Node</title><h1>Node</h1>');
 }).listen(8089);
 

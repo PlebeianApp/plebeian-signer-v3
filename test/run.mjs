@@ -136,12 +136,12 @@ await pop.click('#aseg [data-m="all"]'); await wait(700);
 const feed = (await ui('feed')).result;
 console.log('feed', feed.map((f) => `${f.category}|${f.title}|${f.body}|${f.url}`));
 
-// ---- read marks shared with the node (Reckless ADR-0073) ----
+// ---- read marks shared with the node (Kobo ADR-0073) ----
 {
   const RM = await import(L + 'readmarks.js');
   const ship = feed.find((f) => f.identityId === personal.id && f.category === 'shipping');
   const ckP = await nip44.getConversationKey(buyer2, hexToBytes(personal.pubkey));
-  // The node (Reckless) read the buyer's purchases up to just after the shipping update.
+  // The node (Kobo) read the buyer's purchases up to just after the shipping update.
   relay.add(await finalizeEvent(RM.template(await nip44.encrypt(RM.encode({ purchases: ship.ts + 1 }), ckP), now), buyer2));
   const before = (await ui('feed')).result.filter((f) => !f.read).length;
   await ui('checkNow');

@@ -1,4 +1,4 @@
-// Auction alerts: events shaped like the live relay's (wss://relay.reckless.plebeian.app).
+// Auction alerts: events shaped like the live relay's (wss://relay.kobo.plebeian.app).
 import assert from 'node:assert/strict';
 import { classifyAuction, bidContext, bidInfo } from '../src/lib/auctions.js';
 import { classify, migrateItem } from '../src/lib/orders.js';
@@ -11,7 +11,7 @@ const fact = (kind, bidId, coord, outcome, ts, by = v1) => ({ kind, id: kind + b
 const lotEv = { kind: 1440, id: 'l1', pubkey: me, created_at: 1, tags: [['d', 'my-lamp']], content: JSON.stringify({ title: 'Lava lamp' }) };
 
 const myBid = bid('m1', me, lot, 10000, 100);
-const ctx = { ...bidContext(me, [myBid], [lotEv]), bids: new Map(), titles: { [lot]: 'Red hat' }, names: { [rival]: 'NPC Ember' }, marketUrl: 'https://reckless.plebeian.app' };
+const ctx = { ...bidContext(me, [myBid], [lotEv]), bids: new Map(), titles: { [lot]: 'Red hat' }, names: { [rival]: 'NPC Ember' }, marketUrl: 'https://kobo.plebeian.app' };
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
@@ -19,7 +19,7 @@ t('bid parses lot and sats', () => assert.deepEqual(bidInfo(myBid), { id: 'm1', 
 t('outbid by a higher rival bid', () => {
   const a = classifyAuction(bid('r1', rival, lot, 12000, 110), me, ctx);
   assert.equal(a.category, 'bids'); assert.equal(a.title, 'You were outbid on Red hat'); assert.match(a.body, /NPC Ember bid 12,000 sats/);
-  assert.equal(a.url, `https://reckless.plebeian.app/auctions/npc-hat?seller=${seller}`);
+  assert.equal(a.url, `https://kobo.plebeian.app/auctions/npc-hat?seller=${seller}`);
 });
 t('a lower rival bid is not an outbid', () => assert.equal(classifyAuction(bid('r0', rival, lot, 9000, 90), me, ctx), null));
 t('refund: sats back, keyed by bid so four validators alert once', () => {

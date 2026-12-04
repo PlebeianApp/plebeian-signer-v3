@@ -22,7 +22,7 @@ const ui = (a, p = {}) => pop.evaluate(([a, p]) => chrome.runtime.sendMessage({ 
 await ui('saveSettings', { patch: { relays: ['ws://127.0.0.1:7787'], lookupRelays: [] } });
 const mk = async (name, meta) => { const sk = generateSecretKey(); relay.add(await finalizeEvent({ kind: 0, created_at: Math.floor(Date.now() / 1000), tags: [], content: JSON.stringify(meta) }, sk)); return (await ui('addIdentity', { name, nsec: bytesToHex(sk) })).result; };
 const a = await mk('Plebeian', { name: 'Plebeian', picture: 'http://127.0.0.1:7788/a1.png', banner: 'http://127.0.0.1:7788/b1.jpg' });
-await mk('npc Reckless', { name: 'npc', banner: 'http://127.0.0.1:7788/b2.jpg' });
+await mk('npc Kobo', { name: 'npc', banner: 'http://127.0.0.1:7788/b2.jpg' });
 await mk('No banner yet', { name: 'plain' });
 await ui('setActive', { id: a.id });
 const st = (await ui('state')).result;
