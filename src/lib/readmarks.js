@@ -1,4 +1,4 @@
-// Read marks shared with the Plebeian node (Reckless ADR-0073).
+// Read marks shared with the Plebeian node (Kobo ADR-0073).
 // One kind-30078 event per key, d = plebeian:read-marks, NIP-44 encrypted to yourself:
 // {"v":1,"marks":{"<stream>":<unix seconds>}}. A mark only rises, so merging is a max per stream.
 // Streams are the node's own scopes: orders, purchases, bid-updates, messages:<pubkey>,

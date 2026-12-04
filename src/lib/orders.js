@@ -124,7 +124,7 @@ export function classify(ev, me, ctx = {}) {
   if (!c) return null;
   const role = c.category;
   const category = role === 'message' ? 'messages' : c.icon === 'shipping' ? 'shipping' : 'orders';
-  // The node's read-mark stream for this item (Reckless ADR-0073).
+  // The node's read-mark stream for this item (Kobo ADR-0073).
   const stream = role === 'message' ? `messages:${c.counterparty}` : role === 'purchase' ? 'purchases' : 'orders';
   return { ...c, category, role, stream };
 }

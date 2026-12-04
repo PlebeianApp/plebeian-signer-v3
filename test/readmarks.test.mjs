@@ -1,4 +1,4 @@
-// Shared read marks (Reckless ADR-0073).
+// Shared read marks (Kobo ADR-0073).
 import assert from 'node:assert/strict';
 import * as RM from '../src/lib/readmarks.js';
 import { classify } from '../src/lib/orders.js';

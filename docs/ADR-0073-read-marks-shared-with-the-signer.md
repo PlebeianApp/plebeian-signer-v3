@@ -7,7 +7,7 @@ Related: ADR-0054 (the notification feed), ADR-0072 (refund notifications), Pleb
 
 The Plebeian Signer (1.2.0) shows the same alerts as the node: sales, orders, shipping, messages, bids, refunds and auction results. Each side keeps its own read state, though:
 
-- **Reckless** keeps one read mark per stream (`orders`, `purchases`, `bid-updates`, `messages:<pubkey>`, `auction-bids:<lot>`, and so on). These marks live only in this browser's localStorage, through `ReadMarkPort` (`platform/web/notifications/readMarks.ts`). An item counts as unread when `createdAt > mark`.
+- **Kobo** keeps one read mark per stream (`orders`, `purchases`, `bid-updates`, `messages:<pubkey>`, `auction-bids:<lot>`, and so on). These marks live only in this browser's localStorage, through `ReadMarkPort` (`platform/web/notifications/readMarks.ts`). An item counts as unread when `createdAt > mark`.
 - **The signer** keeps a `read` flag on each item.
 
 So reading a sale on the market leaves it unread in the signer, and the other way round. The same happens on a second browser or device.
@@ -18,7 +18,7 @@ The read marks are shared as **one encrypted Nostr event per user**:
 
 - **Kind 30078** (NIP-78, app-specific data), with `d` = `plebeian:read-marks` and no other tags.
 - The content is **NIP-44, encrypted to the user's own key**: `{"v":1,"marks":{"<stream>":<unix seconds>,…}}`. Relays only learn that the user has a read-marks blob. They cannot see which lots, conversations or counterparties it covers.
-- The stream names are Reckless's own scopes (above). A family mark (`auction-bids`) covers every subject in that family, as it does today.
+- The stream names are Kobo's own scopes (above). A family mark (`auction-bids`) covers every subject in that family, as it does today.
 
 ### Merging rules
 
@@ -26,7 +26,7 @@ The read marks are shared as **one encrypted Nostr event per user**:
 - **Read, merge, then write.** A writer fetches the newest copy, merges it with its own marks, and publishes only if that raised something.
 - **Size cap:** at most 400 streams. The oldest subject marks go first; family marks are always kept.
 
-### Reckless
+### Kobo
 
 - `readMarks` gains `exportMarks()`, `mergeRemote(marks)` and `onLocalMark(listener)`. Applying a remote mark works like hydration: the mark is raised and persisted. A badge count is cleared only when no feed item in that scope is still newer than the mark.
 - `useReadMarkSync` (in `AppMonitors`) runs only when the signer supports NIP-44. On login it reads the blob from the app relay and the user's relays. It then follows live updates to it, and publishes a merged copy 5 s after a local mark (or when the page is hidden).
@@ -34,7 +34,7 @@ The read marks are shared as **one encrypted Nostr event per user**:
 
 ### Signer (1.3.0)
 
-- Each feed item records the Reckless stream it belongs to.
+- Each feed item records the Kobo stream it belongs to.
 - On each poll while unlocked, the signer fetches the blob and marks items read when `ts <= mark` (the family mark or the subject mark, whichever is higher).
 - Marking items read in the popup raises each item's stream to that item's own `ts`, never to "now". That way, an alert that the signer has not fetched yet stays unread on the node. The signer then publishes the merged blob to its relays and the paired node's app relay.
 - While the signer is locked it keeps local read flags only, and syncs on the next unlock.
