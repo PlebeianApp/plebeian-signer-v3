@@ -20,7 +20,14 @@ function render() {
   if (!item) return done();
   const host = item.app ? `${item.app.name || 'App'} \u00b7 app` : hostOf(item.origin), d = describe(item), ev = item.event, p = item.identity;
   const needUnlock = item.needsSecret && data.locked;
-  const x = explain({ ...item, kindName: ev && !/^sign a kind/.test(d.verb) ? d.verb : null }, { names: data.names, titles: data.titles, site: item.app?.name || host });
+  let x;
+  try {
+    x = explain({ ...item, kindName: ev && !/^sign a kind/.test(d.verb) ? d.verb : null }, { names: data.names, titles: data.titles, site: item.app?.name || host });
+  } catch (e) {
+    // A preview must never blank the window: fall back to the plain verb and the technical details.
+    console.warn('explain failed', e);
+    x = { title: esc(d.verb), plain: 'Check the technical details before you allow this.', label: 'Signing as', preview: '' };
+  }
   const full = ev ? JSON.stringify({ kind: ev.kind, content: ev.content, tags: ev.tags, created_at: ev.created_at }, null, 2) : '';
   setHTML(wrap, `<div class="req enter">
     <div class="row"><span class="site-pill glass">${favicon(host)}${esc(host)}</span></div>

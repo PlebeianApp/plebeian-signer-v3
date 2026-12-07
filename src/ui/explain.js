@@ -72,7 +72,7 @@ function contentPreview(ev) {
 // ctx: { names: {pubkey: name}, titles: {coord: title}, site }
 export function explain(item, ctx = {}) {
   const names = ctx.names || {}, site = ctx.site || 'This site';
-  const who = (pk) => (pk && names[pk]) || (pk ? shortNpub(pk) : 'someone');
+  const who = (pk) => (pk && names[pk]) || (/^[0-9a-f]{64}$/i.test(pk || '') ? shortNpub(pk.toLowerCase()) : 'someone');
   const ev = item.event;
   const r = (title, plain, label, preview = '') => ({ title, plain, label, preview });
 
@@ -144,7 +144,7 @@ export function explain(item, ctx = {}) {
     case 30402: {
       const price = ev.tags.find((t) => t[0] === 'price');
       return r('Publish a <em>product listing</em>', 'Lists it for sale on Nostr marketplaces.', 'Selling as',
-        `<div class="pv glass">${rows([['Title', tag(ev, 'title')], ['Price', price ? `${price[1]} ${price[2] || ''}`.trim() : ''], ['Summary', tag(ev, 'summary')], ['Location', tag(ev, 'location')]])}</div>`);
+        `<div class="pv glass">${rows([['Title', tag(ev, 'title')], ['Price', !price ? '' : /^(sats?|sat)$/i.test(price[2] || '') && isFinite(price[1]) ? sats(price[1]) : `${isFinite(price[1]) ? Number(price[1]).toLocaleString('en-GB') : price[1]} ${price[2] || ''}`.trim()], ['Summary', tag(ev, 'summary')], ['Location', tag(ev, 'location')]])}</div>`);
     }
     case 30023:
       return r('Publish an <em>article</em>', 'A long-form post anyone on Nostr can read.', 'Publishing as',
@@ -161,7 +161,7 @@ export function explain(item, ctx = {}) {
     case 24133:
       return r('Connect a <em>remote app</em>', 'Lets an app ask this signer for signatures.', 'Connecting as');
     case 24242:
-      return r(`${tag(ev, 't') === 'delete' ? 'Delete a file from' : 'Upload a file to'} <em>Blossom</em>`, 'Lets a media server store or remove a file for you.', 'As');
+      return r(`${tag(ev, 't') === 'delete' ? 'Delete a file from' : 'Upload a file to'} <em>Blossom</em>`, tag(ev, 't') === 'delete' ? 'Lets a media server remove a file for you.' : 'Lets a media server store a file for you.', tag(ev, 't') === 'delete' ? 'Deleting as' : 'Uploading as');
     case 16: case 17:
       return r(k === 16 ? 'Send an <em>order update</em>' : 'Send a <em>payment receipt</em>', `To ${who(tag(ev, 'p'))}, about an order.`, 'Sending as', contentPreview(ev));
     case 30617:
