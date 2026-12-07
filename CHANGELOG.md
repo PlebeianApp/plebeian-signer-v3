@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.4 (2026-12-07)
+- Approval window in plain words: each request says what it does ("Post a public note", "Place a bid", "Send a private message", "Update your profile") with one line on what that means.
+- Who is signing is now large and obvious: avatar, "Posting as" and the identity's name. The npub is no longer shown there.
+- Friendly previews instead of code: notes read like a post (links and hashtags highlighted, image links shown but never loaded), bids show the sats and the lot, profile changes are listed field by field, follows show a count, zaps show the amount. Data attached to a note shows as rows.
+- Names you already know (from alerts) are used for the other person, e.g. "Encrypted so only Kiln & Coin can read it".
+- The raw event is still one tap away under "See the technical details".
+
 ## 1.5.3 (2026-12-02)
 - Firefox add-on review warnings: 28 down to 0 (`addons-linter`).
 - All popup and prompt markup now goes through one helper (`setHTML` / `addHTML` in `src/ui/common.js`) instead of `innerHTML` and `insertAdjacentHTML`. Values were already escaped with `esc()`; the helper also parses the markup in an inert document and drops scripts, frames, `on…` handlers and `javascript:` links, so a missed escape cannot run code.
