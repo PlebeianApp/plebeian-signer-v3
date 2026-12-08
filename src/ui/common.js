@@ -229,28 +229,28 @@ const KINDS = {
   5: 'delete something', 6: 'repost', 7: 'react', 13: 'seal a private message', 14: 'send a chat message',
   16: 'send an order update', 17: 'send a payment receipt', 1059: 'gift-wrap a private message',
   1063: 'share a file', 9734: 'request a zap', 9735: 'send a zap receipt', 10000: 'update your mute list',
-  10002: 'update your relay list', 22242: 'sign in to a relay', 24133: 'connect a remote app', 27235: 'sign in with Nostr',
+  10002: 'update your relay list', 22242: 'sign in to a relay', 24133: 'connect a remote app', 27235: 'sign in to a website',
   30000: 'update a people list', 30003: 'update your bookmarks', 30023: 'publish an article', 30078: 'save app data',
   30402: 'publish a product listing', 30405: 'publish a collection', 30406: 'publish a shipping option',
-  31990: 'publish app info', 24242: 'upload to Blossom',
+  31990: 'publish app info', 24242: 'upload a file',
   1617: 'send a git patch', 1618: 'open a pull request', 1619: 'update a pull request', 1621: 'open an issue',
   1630: 'mark as open', 1631: 'mark as merged', 1632: 'close it', 1633: 'mark as draft',
   30617: 'announce a git repository', 30618: 'publish repository state',
 };
 export function describe(item) {
   switch (item.method) {
-    case 'getPublicKey': return { verb: 'read your public key', detail: 'Lets the site know who you are. It can\u2019t sign anything.' };
+    case 'getPublicKey': return { verb: 'know it\u2019s you', detail: 'Shares your public profile. It can\u2019t sign anything.' };
     case 'signEvent': { const k = item.event?.kind; return { verb: KINDS[k] || `sign a kind ${k} event`, detail: `Kind ${k}` }; }
-    case 'nip04.encrypt': case 'nip44.encrypt': return { verb: 'encrypt a message', detail: `Only the other person can read it \u00b7 ${item.method.split('.')[0].toUpperCase()}` };
-    case 'nip04.decrypt': case 'nip44.decrypt': return { verb: 'read a private message', detail: `Decrypt a message sent to you \u00b7 ${item.method.split('.')[0].toUpperCase()}` };
+    case 'nip04.encrypt': case 'nip44.encrypt': return { verb: 'send a private message', detail: `Only the other person can read it \u00b7 ${item.method.split('.')[0].toUpperCase()}` };
+    case 'nip04.decrypt': case 'nip44.decrypt': return { verb: 'open a message sent to you', detail: `It stays private \u00b7 ${item.method.split('.')[0].toUpperCase()}` };
     default: return { verb: item.method, detail: '' };
   }
 }
 export function permLabel(key) {
-  if (key === 'getPublicKey') return 'Read public key';
+  if (key === 'getPublicKey') return 'Know it\u2019s you';
   if (key.startsWith('signEvent:')) { const k = Number(key.split(':')[1]); const v = KINDS[k]; return v ? v[0].toUpperCase() + v.slice(1) : `Sign kind ${k}`; }
-  if (key.endsWith('.encrypt')) return `Encrypt (${key.split('.')[0].toUpperCase()})`;
-  if (key.endsWith('.decrypt')) return `Decrypt (${key.split('.')[0].toUpperCase()})`;
+  if (key.endsWith('.encrypt')) return key.startsWith('nip04') ? 'Send private messages (older format)' : 'Send private messages';
+  if (key.endsWith('.decrypt')) return key.startsWith('nip04') ? 'Open messages sent to you (older format)' : 'Open messages sent to you';
   return key;
 }
 export const STRENGTH = [

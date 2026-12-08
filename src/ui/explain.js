@@ -78,25 +78,25 @@ export function explain(item, ctx = {}) {
 
   switch (item.method) {
     case 'getPublicKey':
-      return r('Know <em>who you are</em>', `Lets ${site} see your public key. It can\u2019t sign anything or see your secret key.`, 'Sharing');
+      return r('Let this site <em>know it\u2019s you</em>', `Shares your public profile with ${site} so it can show your name. Your secret key never leaves the signer.`, 'Signing in as');
     case 'nip04.encrypt': case 'nip44.encrypt': {
       const pt = item.plaintext || '';
       const o = json(pt);
-      return r('Send a <em>private message</em>', `Encrypted so only ${who(item.peer)} can read it.`, 'Sending as',
+      return r('Send a <em>private message</em>', `Sealed so only ${who(item.peer)} can read it.`, 'Sending as',
         `<div class="pv glass"><div class="ph">To <b>${esc(who(item.peer))}</b></div>${pt ? (o ? jsonRows(o) : text(pt)) : ''}</div>`);
     }
     case 'nip04.decrypt': case 'nip44.decrypt':
-      return r('Read a <em>private message</em>', `Lets ${site} read a message ${who(item.peer)} sent you.`, 'Reading as');
+      return r('Open a <em>message sent to you</em>', `So ${site} can show you ${names[item.peer] ? `${names[item.peer]}\u2019s message` : 'the message'}. It stays private.`, 'Opening as');
     case 'signEvent': break;
     default:
-      return r(`<em>${esc(item.method)}</em>`, 'A request this signer doesn\u2019t recognise.', 'As');
+      return r('An <em>unfamiliar request</em>', `This signer doesn\u2019t recognise \u201c${item.method}\u201d. Decline unless you expected it.`, 'As');
   }
 
   const k = ev?.kind;
   const c = json(ev?.content) || {};
   switch (k) {
     case 0:
-      return r('Update your <em>profile</em>', 'Changes your public name and picture everywhere on Nostr.', 'Updating',
+      return r('Update your <em>profile</em>', 'Changes how you appear on Nostr: your name, picture and bio.', 'Updating',
         `<div class="pv glass">${rows([['Name', c.display_name || c.displayName || c.name], ['About', c.about], ['Website', c.website],
           ['Lightning', c.lud16 || c.lud06], ['Picture', c.picture ? 'Changed' : ''], ['Banner', c.banner ? 'Changed' : ''], ['Verified as', c.nip05]])}</div>`);
     case 1: {
@@ -104,29 +104,29 @@ export function explain(item, ctx = {}) {
       const { words, data } = splitData(ev.content);
       const { text: t, images } = richText(words);
       const tags = [...new Set(tagsOf(ev, 't').map((x) => `#${x}`))].filter((x) => !(ev.content || '').toLowerCase().includes(x.toLowerCase()));
-      return r(reply ? 'Post a <em>reply</em>' : 'Post a <em>public note</em>', 'Anyone on Nostr can see it. Notes can\u2019t be edited later.', 'Posting as',
+      return r(reply ? 'Post a <em>reply</em>' : 'Post a <em>public note</em>', reply && tag(ev, 'p') ? `Public, and shown under ${who(tag(ev, 'p'))}\u2019s post.` : 'Public for everyone on Nostr. Notes can\u2019t be edited once posted.', 'Posting as',
         `<div class="pv glass">${t ? `<div class="txt">${t}</div>` : (data ? '' : '<span class="small muted">No text</span>')}${imgChips(images)}${chips(tags)}</div>${data ? `<div class="pv glass"><div class="ph">Data included with this note</div>${jsonRows(data)}</div>` : ''}`);
     }
     case 3: {
       const n = tagsOf(ev, 'p').length;
-      return r('Update <em>who you follow</em>', 'This replaces your whole follow list with the one below.', 'Updating',
+      return r('Update <em>who you follow</em>', 'Saves the follow list below. It replaces the one you had.', 'Updating',
         `<div class="pv glass">${rows([['Following', `${n.toLocaleString('en-GB')} ${n === 1 ? 'person' : 'people'}`], ['Hashtags', tagsOf(ev, 't').length || '']])}</div>`);
     }
     case 4: case 14:
-      return r('Send a <em>private message</em>', `To ${who(tag(ev, 'p'))}.`, 'Sending as', contentPreview(ev));
+      return r('Send a <em>private message</em>', `Sealed so only ${who(tag(ev, 'p'))} can read it.`, 'Sending as', contentPreview(ev));
     case 5:
-      return r('Delete <em>something you posted</em>', 'Asks relays to remove it. Copies others saved may remain.', 'Deleting as',
+      return r('Delete <em>something you posted</em>', 'Asks the servers holding it to remove it. Some copies may stay.', 'Deleting as',
         `<div class="pv glass">${rows([['Items', String(tagsOf(ev, 'e').length + tagsOf(ev, 'a').length)], ['Reason', ev.content]])}</div>`);
     case 6:
       return r('<em>Repost</em> a note', 'Shares it with your followers.', 'Reposting as');
     case 7: {
       const v = ev.content || '+';
       const what = v === '+' ? 'Like' : v === '-' ? 'Dislike' : v;
-      return r(`React with <em>${esc(what)}</em>`, `Public reaction to a post by ${who(tag(ev, 'p'))}.`, 'Reacting as');
+      return r(what === 'Like' ? '<em>Like</em> a post' : `React with <em>${esc(what)}</em>`, `Shown publicly on ${tag(ev, 'p') ? `${who(tag(ev, 'p'))}\u2019s` : 'the'} post.`, 'Reacting as');
     }
     case 9734: {
       const amt = Number(tag(ev, 'amount')) / 1000;
-      return r('Request a <em>zap</em>', `Prepares a Lightning payment to ${who(tag(ev, 'p'))}. You still confirm the payment in your wallet.`, 'Zapping as',
+      return r('Send a <em>zap</em>', `Gets a Lightning invoice for ${who(tag(ev, 'p'))}. You still confirm the payment in your wallet.`, 'Zapping as',
         `<div class="pv glass">${amt > 0 ? `<div class="big">${esc(sats(amt))}</div>` : ''}${ev.content ? text(ev.content) : ''}</div>`);
     }
     case 1440:
@@ -151,19 +151,19 @@ export function explain(item, ctx = {}) {
         `<div class="pv glass">${rows([['Title', tag(ev, 'title')], ['Summary', tag(ev, 'summary')]])}</div>`);
     case 10002: {
       const list = tagsOf(ev, 'r');
-      return r('Update your <em>relay list</em>', 'Tells apps which relays to use to find your posts.', 'Updating',
+      return r('Update your <em>relay list</em>', 'Relays are the servers that carry your posts. This tells apps which ones you use.', 'Updating',
         `<div class="pv glass">${list.slice(0, 8).map((u) => `<div class="row2"><span>Relay</span><b>${esc(hostOf(u))}</b></div>`).join('')}${list.length > 8 ? `<div class="small muted">and ${list.length - 8} more</div>` : ''}</div>`);
     }
     case 22242:
-      return r('Sign in to a <em>relay</em>', `Proves to ${hostOf(tag(ev, 'relay')) || 'the relay'} that it\u2019s you. Nothing is posted.`, 'Signing in as');
+      return r(`Sign in to <em>${esc(hostOf(tag(ev, 'relay')) || 'a relay')}</em>`, 'A Nostr server is checking it\u2019s you. Nothing is posted.', 'Signing in as');
     case 27235:
-      return r(`Sign in to <em>${esc(hostOf(tag(ev, 'u')) || site)}</em>`, 'Proves it\u2019s you to that website. Nothing is posted.', 'Signing in as');
+      return r(`Sign in to <em>${esc(hostOf(tag(ev, 'u')) || site)}</em>`, 'The website is checking it\u2019s you. Nothing is posted.', 'Signing in as');
     case 24133:
-      return r('Connect a <em>remote app</em>', 'Lets an app ask this signer for signatures.', 'Connecting as');
+      return r('Talk to a <em>connected app</em>', 'A secure message between this signer and an app you connected. Nothing is posted.', 'Connected as');
     case 24242:
-      return r(`${tag(ev, 't') === 'delete' ? 'Delete a file from' : 'Upload a file to'} <em>Blossom</em>`, tag(ev, 't') === 'delete' ? 'Lets a media server remove a file for you.' : 'Lets a media server store a file for you.', tag(ev, 't') === 'delete' ? 'Deleting as' : 'Uploading as');
+      return r(tag(ev, 't') === 'delete' ? 'Delete a <em>file</em>' : 'Upload a <em>file</em>', tag(ev, 't') === 'delete' ? 'Lets the media server remove your file.' : 'Lets the media server store your file. Nothing is posted.', tag(ev, 't') === 'delete' ? 'Deleting as' : 'Uploading as');
     case 16: case 17:
-      return r(k === 16 ? 'Send an <em>order update</em>' : 'Send a <em>payment receipt</em>', `To ${who(tag(ev, 'p'))}, about an order.`, 'Sending as', contentPreview(ev));
+      return r(k === 16 ? 'Send an <em>order update</em>' : 'Send a <em>payment receipt</em>', tag(ev, 'p') ? `To ${who(tag(ev, 'p'))}, about your order.` : 'About your order.', 'Sending as', contentPreview(ev));
     case 30617:
       return r('Announce a <em>git repository</em>', 'Publishes the repository so others can find it.', 'Publishing as',
         `<div class="pv glass">${rows([['Repository', tag(ev, 'name') || tag(ev, 'd')], ['Description', tag(ev, 'description')]])}</div>`);
@@ -171,10 +171,14 @@ export function explain(item, ctx = {}) {
       return r({ 1617: 'Send a <em>git patch</em>', 1618: 'Open a <em>pull request</em>', 1619: 'Update a <em>pull request</em>', 1621: 'Open an <em>issue</em>' }[k],
         'Public on the repository.', 'Posting as',
         `<div class="pv glass">${rows([['Subject', tag(ev, 'subject') || String(ev.content || '').split('\n')[0]], ['Repository', String(tag(ev, 'a') || '').split(':').slice(2).join(':')]])}</div>`);
+    case 13: case 1059:
+      return r('Send a <em>private message</em>', 'Sealed so only the person you\u2019re writing to can read it.', 'Sending as');
+    case 30078:
+      return r('Save <em>app settings</em>', `Keeps ${site}\u2019s settings for you on Nostr.`, 'Saving as');
     default: {
       const v = item.kindName;
-      return r(v ? `${esc(v[0].toUpperCase() + v.slice(1))}` : `Sign a <em>kind ${esc(k)}</em> event`,
-        v ? 'Signed with your key and published by this site.' : 'This signer doesn\u2019t know this type yet. Check the details before allowing.', 'Signing as', contentPreview(ev));
+      return r(v ? `${esc(v[0].toUpperCase() + v.slice(1))}` : 'Sign <em>something unfamiliar</em>',
+        v ? `${site} will publish this as you.` : `This signer doesn\u2019t recognise this type (kind ${k}). Only allow it if you trust ${site}.`, 'Signing as', contentPreview(ev));
     }
   }
 }
