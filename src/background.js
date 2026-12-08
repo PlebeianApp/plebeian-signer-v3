@@ -472,7 +472,22 @@ async function promptList() {
   const list = await profiles();
   const sess = await getSession();
   const appsById = Object.fromEntries((await apps()).map((a) => [appOrigin(a), a]));
+  // Names and lot titles we already know, so the approval window can say "Kiln & Coin", not an npub.
+  const { lookupCache = {} } = await getL('lookupCache');
+  const names = { ...(lookupCache.names || {}) };
+  for (const x of list) if (x.name) names[x.pubkey] = x.name;
+  const titles = { ...(lookupCache.titles || {}) };
+  const wanted = new Set(), coords = new Set();
+  for (const p of pending.values()) {
+    if (p.params?.pubkey) wanted.add(p.params.pubkey);
+    for (const t of p.params?.event?.tags || []) {
+      if (t[0] === 'p') wanted.add(t[1]);
+      if (t[0] === 'a' && String(t[1]).startsWith('1440:')) { coords.add(t[1]); wanted.add(String(t[1]).split(':')[1]); }
+    }
+  }
   return {
+    names: Object.fromEntries([...wanted].filter((k) => names[k]).map((k) => [k, names[k]])),
+    titles: Object.fromEntries([...coords].filter((k) => titles[k]).map((k) => [k, titles[k]])),
     locked: !sess,
     items: [...pending.values()].map((p) => ({
       id: p.id, origin: p.origin, method: p.method, key: p.key,
@@ -480,6 +495,7 @@ async function promptList() {
       needsSecret: NEEDS_SECRET.has(p.method),
       event: p.method === 'signEvent' ? p.params?.event : undefined,
       peer: p.params?.pubkey,
+      plaintext: /encrypt$/.test(p.method) ? String(p.params?.plaintext ?? '').slice(0, 2000) : undefined,
       identity: list.find((x) => x.id === p.identityId) || null,
     })),
   };
