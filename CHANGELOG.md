@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.5 (2026-12-08)
+- Friendlier wording on every approval. Reading a message is now "Open a message sent to you: so the site can show you the message. It stays private."
+- Sharing your public key is now "Let this site know it's you", and says your secret key never leaves the signer.
+- Sign-ins name the relay or website and say nothing is posted. Uploads, likes, zaps, deletes, relay lists, app connections, app settings and unfamiliar requests all reworded in plain language.
+- Saved permissions in Sites read the same way ("Open messages sent to you", "Send private messages") instead of Encrypt/Decrypt.
+
 ## 1.5.4 (2026-12-07)
 - Approval window in plain words: each request says what it does ("Post a public note", "Place a bid", "Send a private message", "Update your profile") with one line on what that means.
 - Who is signing is now large and obvious: avatar, "Posting as" and the identity's name. The npub is no longer shown there.
