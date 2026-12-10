@@ -654,3 +654,19 @@ body.prompt .app { display: flex; flex-direction: column; }
 .app[data-theme='daylight'] .req .pv .lnk { color: #1f7fc4; }
 .app[data-theme='daylight'] .req .pv .tagc { color: #c2187f; }
 .app[data-theme='daylight'] .req .pv .okline { color: #128a5a; }
+/* Node alerts (installer ADR-0007): the Your nodes card and shield chips */
+.chip.c-node-crit { background: linear-gradient(135deg, #ff5a7a, #f0547a); color: #fff; }
+.chip.c-node-warn { background: linear-gradient(135deg, #ffd36e, #ffb48f); color: #3a2400; }
+.chip.c-node-ok { background: linear-gradient(135deg, #6fe3b4, #7fd4ff); color: #04261a; }
+.nodes { border-radius: var(--r); padding: 4px; margin-bottom: 14px; }
+.nodes .nrow { display: flex; gap: 10px; align-items: center; width: 100%; padding: 10px; border: 0; background: none; color: inherit; font: inherit; text-align: left; border-radius: var(--r-sm); cursor: pointer; }
+.nodes .nrow + .nrow { border-top: 1px solid var(--glass-edge); }
+.nodes .t { font-weight: 700; }
+.nodes .b { font-size: 12px; color: var(--ink-2); }
+.nodes .chev { width: 16px; height: 16px; opacity: .6; }
+.nodes .chip { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; box-shadow: 0 6px 14px -6px rgba(80, 30, 110, .45), inset 0 1px 0 rgba(255, 255, 255, .4); }
+.nodes .chip .ico { width: 17px; height: 17px; }
+.app[data-theme='daylight'] .chip.c-node-crit, .app[data-theme='daylight'] .chip.c-node-warn, .app[data-theme='daylight'] .chip.c-node-ok { background: #1f1a26; }
+.app[data-theme='daylight'] .chip.c-node-crit { color: #ff5a7a; }
+.app[data-theme='daylight'] .chip.c-node-warn { color: #ffc24d; }
+.app[data-theme='daylight'] .chip.c-node-ok { color: #6fe3b4; }

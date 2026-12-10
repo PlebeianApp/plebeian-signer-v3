@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0 (2026-12-10)
+- Node alerts: problems on a Plebeian node you run (a service down, disk filling, backups missing, a low Security Audit score) show in Alerts. A "Your nodes" card at the top lists each node with open alerts; tap it to open that node's Admin › Node alerts.
+- A "Resolved" message from the node closes the matching alert and doesn't add to the badge.
+- Only trusted from nodes you've signed in to with this signer: the node's app key is saved when you pair, and a DM from any other key is never shown as a node alert.
+- New "Your nodes" switch under Settings › Alerts.
+
 ## 1.5.4 (2026-12-07)
 - Approval window in plain words: each request says what it does ("Post a public note", "Place a bid", "Send a private message", "Update your profile") with one line on what that means.
 - Who is signing is now large and obvious: avatar, "Posting as" and the identity's name. The npub is no longer shown there.

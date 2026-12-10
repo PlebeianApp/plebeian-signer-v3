@@ -28,6 +28,7 @@
       if (c?.schemaVersion !== 'public-config-v1') return;
       ext.runtime.sendMessage({ type: 'node', config: {
         name: c.displayName || c.name, siteUrl: c.siteUrl, appRelay: c.appRelay, publicRelays: c.publicRelays,
+        appPublicKey: c.appPublicKey,
       } }).catch(() => {});
     } catch {}
   }

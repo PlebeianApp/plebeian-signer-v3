@@ -9,6 +9,7 @@ import { createVault, unlockVault, resealVault } from './lib/vault.js';
 import { queryRelays, publishRelays } from './lib/relay.js';
 import { sha256 } from './lib/hash.js';
 import { classify, migrateItem, KIND_GENERAL, KIND_ORDER, KIND_RECEIPT, KIND_GIFT_WRAP } from './lib/orders.js';
+import { classifyNode, settleNodeAlerts } from './lib/nodealerts.js';
 import * as RM from './lib/readmarks.js';
 import * as N46 from './lib/nip46.js';
 import { classifyAuction, bidContext, bidInfo, lotRef, lotTitle, KIND_LOT, KIND_BID, KIND_REFUND, KIND_VERDICT } from './lib/auctions.js';
@@ -22,7 +23,7 @@ export const DEFAULT_SETTINGS = {
   relays: ['wss://relay.plebeian.market', 'wss://nos.lol', 'wss://relay.primal.net'],
   autoLockMin: 30,
   pollMin: 1,
-  notify: { orders: true, shipping: true, messages: true, bids: true, auctions: true },
+  notify: { orders: true, shipping: true, messages: true, bids: true, auctions: true, node: true },
   osNotifications: true,
   theme: 'dusk',
 };
@@ -66,7 +67,9 @@ async function pairNode(origin, c) {
   if (!appRelay && !publicRelays.length) return false;
   const all = await nodes();
   const was = all[origin];
-  all[origin] = { origin, name: String(c?.name || new URL(origin).host).slice(0, 40), appRelay, publicRelays, seen: Date.now(), removed: false };
+  // The node's app key signs its alert DMs (installer ADR-0007); only that key is trusted for them.
+  const appPubkey = typeof c?.appPublicKey === 'string' && /^[0-9a-f]{64}$/.test(c.appPublicKey) ? c.appPublicKey : (was?.appPubkey || null);
+  all[origin] = { origin, name: String(c?.name || new URL(origin).host).slice(0, 40), appRelay, publicRelays, appPubkey, seen: Date.now(), removed: false };
   if (was?.removed) all[origin].removed = true; // you removed it; signing in again doesn't re-add it
   await setL({ nodes: all });
   if (!was) poll({ silent: true }).catch(() => {});
@@ -664,15 +667,21 @@ async function doPoll({ silent = false } = {}) {
     }
   }
   for (const ev of auction.events) seen.add(ev.id);
+  const paired = Object.values(await nodes()).filter((x) => !x.removed);
   for (const { ev } of fresh) {
     for (const p of list) {
-      const c = classify(ev, p.pubkey, { ...ctxCache, marketUrl });
+      const c = classifyNode(ev, p.pubkey, paired) || classify(ev, p.pubkey, { ...ctxCache, marketUrl });
       if (!c || feedIds.has(ev.id + p.id)) continue;
       feedIds.add(ev.id + p.id);
       added.push({ ...c, id: ev.id + p.id, ts: ev.created_at || now, identityId: p.id, read: firstRun });
     }
   }
-  const nextFeed = [...added, ...feed.map(migrateItem)].sort((a, b) => b.ts - a.ts).slice(0, 150);
+  const merged = [...added, ...feed.map(migrateItem)].sort((a, b) => b.ts - a.ts);
+  // A "resolved" DM closes the node alert it answers; it arrives read, so the badge only counts problems.
+  for (const item of added.filter((a) => a.category === 'node')) {
+    if (item.state === 'resolved') { item.read = true; settleNodeAlerts(merged, item); }
+  }
+  const nextFeed = merged.slice(0, 150);
   const seenArr = [...seen].slice(-3000);
   await setL({
     feed: nextFeed,
@@ -681,7 +690,7 @@ async function doPoll({ silent = false } = {}) {
   });
 
   if (!firstRun && !silent && s.osNotifications) {
-    for (const item of added.filter((a) => s.notify[a.category] !== false).slice(0, 5)) {
+    for (const item of added.filter((a) => s.notify[a.category] !== false && !a.read).slice(0, 5)) {
       const who = list.length > 1 ? ` (${list.find((p) => p.id === item.identityId)?.name})` : '';
       ext.notifications.create(item.id, {
         type: 'basic', iconUrl: ext.runtime.getURL('icons/icon-128.png'),

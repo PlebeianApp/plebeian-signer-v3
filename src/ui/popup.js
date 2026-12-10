@@ -291,7 +291,7 @@ function deckSetup(el, start) {
 }
 
 // ---------- alerts ----------
-const CHIP = { sale: ['c-sale', 'sale'], paid: ['c-paid', 'paid'], invoice: ['c-paid', 'invoice'], shipping: ['c-ship', 'shipping'], status: ['c-req', 'status'], cancel: ['c-req', 'cancel'], message: ['c-msg', 'message'], gavel: ['c-sale', 'gavel'], outbid: ['c-paid', 'outbid'], refund: ['c-req', 'refund'], trophy: ['c-paid', 'trophy'], sold: ['c-sale', 'sold'] };
+const CHIP = { sale: ['c-sale', 'sale'], paid: ['c-paid', 'paid'], invoice: ['c-paid', 'invoice'], shipping: ['c-ship', 'shipping'], status: ['c-req', 'status'], cancel: ['c-req', 'cancel'], message: ['c-msg', 'message'], gavel: ['c-sale', 'gavel'], outbid: ['c-paid', 'outbid'], refund: ['c-req', 'refund'], trophy: ['c-paid', 'trophy'], sold: ['c-sale', 'sold'], 'node-critical': ['c-node-crit', 'shield'], 'node-warning': ['c-node-warn', 'shield'], 'node-ok': ['c-node-ok', 'check'] };
 function sparkPath(days) {
   const max = Math.max(1, ...days), pts = days.map((v, i) => [2 + i * (126 / 6), 46 - (v / max) * 38]);
   let d = `M${pts[0][0]} ${pts[0][1]}`;
@@ -307,7 +307,7 @@ function tabAlerts(fresh) {
     const who = multi ? S.st.profiles.find((p) => p.id === a.identityId) : null;
     return `<button class="alert glass ${a.read ? '' : 'unread'}" data-alert="${esc(a.id)}"><span class="chip ${c}">${icon(i)}</span>
       <div class="grow"><div class="t"><span>${esc(a.title)}</span><time>${timeAgo(a.ts)}</time></div><div class="b">${esc(a.body)}</div>
-      <div class="m">${a.amount && (a.role === 'sale' || a.icon === 'refund' || a.icon === 'trophy') ? `<span class="sats">${fmt(a.amount)} sats</span> \u00b7 ` : ''}${who ? `<span class="who">${orb(who, 14)}${esc(who.name)}</span> \u00b7 ` : ''}${a.url ? `Open in Plebeian ${icon('ext', 'chev')}` : ''}</div></div></button>`;
+      <div class="m">${a.amount && (a.role === 'sale' || a.icon === 'refund' || a.icon === 'trophy') ? `<span class="sats">${fmt(a.amount)} sats</span> \u00b7 ` : ''}${who ? `<span class="who">${orb(who, 14)}${esc(who.name)}</span> \u00b7 ` : ''}${a.category === 'node' ? `<span class="who">${esc(a.node)}</span> \u00b7 ${a.state === 'resolved' ? 'Resolved' : `Open Node alerts ${icon('ext', 'chev')}`}` : a.url ? `Open in Plebeian ${icon('ext', 'chev')}` : ''}</div></div></button>`;
   };
   const listHtml = (f) => {
   const items = S.feed.filter((a) => f === 'all' || a.category === f).sort((a, b) => b.ts - a.ts);
@@ -318,13 +318,20 @@ function tabAlerts(fresh) {
     orders: ['sale', 'No orders yet', 'New sales, payments and order updates land here.'],
     shipping: ['shipping', 'Nothing on the move', 'Parcel news for your orders shows up here.'],
     messages: ['message', 'No messages', 'Order chats with buyers and sellers appear here.'],
+    node: ['shield', 'Your nodes are fine', 'Problems on a Plebeian node you run show up here.'],
     bids: ['gavel', 'No bids yet', 'Outbid? Won? Refunded? You\u2019ll know here the moment it happens.'],
     auctions: ['sold', 'No auction news', 'Bids on your lots and their results show up here.'],
   }[f] || ['bell', 'Nothing here', ''];
   return `${groups.map(([g, l]) => `<div class="group">${g}</div>${l.map(row).join('')}`).join('') || `<div class="glass empty" style="margin-top:14px"><div class="ei">${icon(empty[0])}</div><b>${empty[1]}</b><p>${empty[2]}</p></div>`}
     ${items.length ? `<div style="text-align:center;margin-top:10px"><button class="btn quiet sm" id="readall">Mark all as read</button></div>` : ''}`;
   };
-  const html = `
+  const open = {};
+  if (S.st.settings.notify.node !== false) for (const a of S.feed) if (a.category === 'node' && a.state === 'open') (open[a.node] ||= []).push(a);
+  const nodeCard = Object.keys(open).length ? `<div class="nodes glass strong">${Object.entries(open).map(([n, l]) => {
+    const crit = l.some((a) => a.severity === 'critical');
+    return `<button class="nrow" data-node="${esc(n)}"><span class="chip ${crit ? 'c-node-crit' : 'c-node-warn'}">${icon('shield')}</span><div class="grow"><div class="t"><span>${esc(n)}</span></div><div class="b">${l.length} open ${l.length === 1 ? 'alert' : 'alerts'} \u00b7 ${esc(l[0].title)}</div></div>${icon('chev', 'chev')}</button>`;
+  }).join('')}</div>` : '';
+  const html = `${nodeCard}
     <div class="summary glass strong">
       <div class="row2"><div class="eyebrow grow">This week</div><button class="round iconbtn" id="rf" aria-label="Check now" title="Check now">${icon('refresh')}</button></div>
       <div class="big"><span class="sats" data-count="${st.total}">0</span> <span class="small muted" style="font-weight:700;letter-spacing:0">sats</span></div>
@@ -340,6 +347,12 @@ function tabAlerts(fresh) {
   const bindList = () => {
     const ra = $('#readall', el);
     if (ra) ra.onclick = async () => { await send('markRead', {}); S.feed.forEach((a) => (a.read = true)); tabbar(true); $$('.alert.unread', el).forEach((b) => b.classList.remove('unread')); toast('All caught up'); };
+    $$('.nrow', el).forEach((b) => (b.onclick = async () => {
+      const l = S.feed.filter((x) => x.category === 'node' && x.state === 'open' && x.node === b.dataset.node);
+      const ids = l.filter((x) => !x.read).map((x) => x.id);
+      if (ids.length) { await send('markRead', { ids }); l.forEach((x) => (x.read = true)); tabbar(true); }
+      if (l[0]?.url) ext.tabs.create({ url: l[0].url });
+    }));
     $$('.alert', el).forEach((b) => (b.onclick = async () => {
       const a = S.feed.find((x) => x.id === b.dataset.alert); if (!a) return;
       await send('markRead', { ids: [a.id] }); a.read = true; b.classList.remove('unread'); tabbar(true);
@@ -420,7 +433,7 @@ function tabSettings(fresh) {
     ${S.nodes?.length ? `<div class="sect"><span class="h3">Paired markets</span><span class="small muted">alerts use their relays</span></div>
     <div class="list glass">${S.nodes.map((n) => `<div class="li plain relay"><i class="idle"></i><div class="grow"><div class="t">${esc(n.name)}</div><div class="s mono">${esc(n.origin.replace(/^https?:\/\//, ''))}</div></div><button class="rm" data-unpair="${esc(n.origin)}" aria-label="Unpair ${esc(n.name)}">${icon('x')}</button></div>`).join('')}</div>` : ''}
     <div class="sect"><span class="h3">Alerts</span></div>
-    <div class="list glass">${sw('orders', 'Orders', 'New sales, payments and order updates')}${sw('shipping', 'Shipping', 'Packed, shipped and delivered')}${sw('messages', 'Messages', 'Buyer and seller order chats')}${sw('bids', 'Bids', 'Outbid, won and sats refunded')}${sw('auctions', 'Auctions', 'Bids on your lots and results')}
+    <div class="list glass">${sw('orders', 'Orders', 'New sales, payments and order updates')}${sw('shipping', 'Shipping', 'Packed, shipped and delivered')}${sw('messages', 'Messages', 'Buyer and seller order chats')}${sw('bids', 'Bids', 'Outbid, won and sats refunded')}${sw('auctions', 'Auctions', 'Bids on your lots and results')}${sw('node', 'Your nodes', 'Problems on a Plebeian node you run')}
       <label class="li plain"><div class="grow"><div class="t">Desktop notifications</div><div class="s">Pop up even when the popup is closed</div></div><input type="checkbox" class="switch" id="osn" ${s.osNotifications ? 'checked' : ''}></label>
       <div class="li plain"><div class="grow"><div class="t">Check every</div></div><select class="select" id="pm">${[1, 5, 15, 30].map((v) => `<option value="${v}" ${+s.pollMin === v ? 'selected' : ''}>${v} min</option>`).join('')}</select></div></div>
     <div class="sect"><span class="h3">Security</span></div>

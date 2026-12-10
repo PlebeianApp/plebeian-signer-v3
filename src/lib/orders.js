@@ -131,7 +131,7 @@ export function classify(ev, me, ctx = {}) {
 
 // Feed items and settings saved by 1.1.x used sale / purchase / message.
 export function migrateItem(f) {
-  if (!f || ['orders', 'shipping', 'messages', 'bids', 'auctions'].includes(f.category)) return f;
+  if (!f || ['orders', 'shipping', 'messages', 'bids', 'auctions', 'node'].includes(f.category)) return f;
   const role = f.category;
   const category = role === 'message' ? 'messages' : f.icon === 'shipping' ? 'shipping' : 'orders';
   return { ...f, category, role };
