@@ -1,10 +1,14 @@
 # Changelog
 
-## 1.6.0 (2026-12-10)
+## 1.6.0 (2026-12-26)
 - Node alerts: problems on a Plebeian node you run (a service down, disk filling, backups missing, a low Security Audit score) show in Alerts. A "Your nodes" card at the top lists each node with open alerts; tap it to open that node's Admin › Node alerts.
 - A "Resolved" message from the node closes the matching alert and doesn't add to the badge.
 - Only trusted from nodes you've signed in to with this signer: the node's app key is saved when you pair, and a DM from any other key is never shown as a node alert.
 - New "Your nodes" switch under Settings › Alerts.
+- Friendlier wording on every approval. Reading a message is now "Open a message sent to you", with a reminder to allow it only if you trust the site.
+- Sharing your public key is now "Let this site know it's you", and says your secret key never leaves the signer.
+- Sign-ins name the relay or website and say nothing is posted. Uploads, likes, zaps, deletes, relay lists, app connections, app settings and unfamiliar requests all reworded in plain language.
+- Saved permissions in Sites read the same way ("Open messages sent to you", "Send private messages") instead of Encrypt/Decrypt.
 
 ## 1.5.4 (2026-12-07)
 - Approval window in plain words: each request says what it does ("Post a public note", "Place a bid", "Send a private message", "Update your profile") with one line on what that means.
